@@ -176,11 +176,14 @@ rotas, autenticação e componentes base; o visual aprovado é aplicado por cima
 
 ## 8. Branches e versão antiga
 
-- `main` permanece com o sistema atual (Streamlit + Hostinger), que segue no ar até a v2 estar pronta.
-- Tag `v1-legado` no commit atual do `main` (criada com autorização do dono).
-- Trabalho da v2 na branch `claude/epic-archimedes-v8dpej`, com PR em rascunho para o `main`.
-- **Static Web Apps e App Service fazem deploy a partir da branch da v2**, não do `main` — assim os workflows que a Azure
-  commita não tocam o `main` nem o deploy da Hostinger. Quando a v2 for para o `main`, o deploy passa para o `main`. *(decisão do Claude)*
+- **Atualização 2026-12-03 (decisão do dono):** todo o trabalho passa a ser feito **direto na `main`**, só com commits
+  (sem PRs). A branch `claude/epic-archimedes-v8dpej` foi incorporada à `main`.
+- A versão antiga fica marcada pelo commit `7f2f53d` (tag `v1-legado`, a criar pelo dono).
+- **Static Web Apps e App Service fazem deploy a partir da `main`.**
+- **Atenção:** a `main` também dispara o redeploy automático da v1 (EasyPanel/Hostinger e Streamlit Cloud). Mudanças de
+  backend (permissões, Alembic) podem alterar a v1 no ar. O backend deve continuar subindo sem as variáveis da Azure
+  (SQLite + disco local) para não derrubar a Hostinger; se a v1 não precisar mais ficar no ar, o dono desliga o
+  auto-deploy no EasyPanel.
 - `streamlit_app.py` fica no repositório até o fim da Fase 1 (referência de paridade) e depois vai para `legado/`.
 
 ## 9. Documentação (continuar a existente)
