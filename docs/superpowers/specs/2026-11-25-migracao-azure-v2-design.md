@@ -133,6 +133,17 @@ Key Vault fica fora (complexidade extra sem ganho para a entrega).
    por modalidade/contrato/empresa/setor, vagas em atraso), respeitando o filtro de recrutador por perfil.
 7. **Seeds:** `_seed_admin`, `_seed_usuarios_fixos`, `_seed_dados` mantidos (idempotentes), rodando no startup.
 8. **Produção:** comando de inicialização do App Service com Gunicorn + workers Uvicorn.
+9. **Permissões corrigidas (aprovado pelo dono, LGPD):** hoje `/candidatos` (listar/criar/editar) não exige login, qualquer
+   usuário logado lista todas as candidaturas, o vínculo candidato↔usuário é feito comparando e-mail no navegador e o chat
+   mostra nome/e-mail de candidatos a qualquer perfil. Na v2:
+   - nova coluna `candidatos.usuario_id` (FK → `usuarios.id`, única, nullable para candidatos cadastrados pelo admin), via
+     migração Alembic que preenche o vínculo pelos e-mails já iguais; o auto-cadastro cria o candidato já vinculado;
+   - todo endpoint exige login; novo `GET /candidatos/me` (e `PUT /candidatos/me`) para o candidato logado;
+   - visualizador (candidato) vê e edita só o próprio cadastro, currículo e candidaturas; recrutador vê candidatos e
+     candidaturas das vagas dele; admin vê tudo;
+   - `POST /candidaturas/` por visualizador só cria candidatura para o próprio candidato;
+   - o chat aplica as mesmas regras (usa os serviços).
+   Mudanças de contrato documentadas em `docs/api.md`.
 
 ## 7. Frontend — React novo
 
@@ -191,6 +202,10 @@ rotas, autenticação e componentes base; o visual aprovado é aplicado por cima
 - Build do frontend sem erros; lint passa.
 - **Pronto quando:** link do Static Web Apps abre, login funciona com o admin do seed, e cada linha da tabela de paridade
   (seção 7) funciona contra o backend no App Service com Postgres, incluindo upload/download de currículo via Blob.
+
+**Prioridade se o prazo apertar (aprovada pelo dono):** (1) paridade de telas funcionando na Azure + guia passo a passo da
+Azure; (2) animações básicas (transição de página, entrada dos cards, skeletons) — o restante em dezembro;
+(3) atualização de `DOCUMENTACAO.md`/`README.md` logo depois do marco.
 
 ## 11. Decisões deixadas ao builder
 
