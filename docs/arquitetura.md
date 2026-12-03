@@ -256,7 +256,43 @@ arquivo gerado (no SQLite o modo *batch* é usado automaticamente).
 
 ## Deploy
 
-### Backend — EasyPanel (Hostinger VPS)
+### Backend — Azure App Service (v2)
+
+- App Service **Linux, Python 3.11**, plano B1; o pacote enviado tem `requirements.txt` e `app/` na raiz (conteúdo da
+  pasta `backend/`), e `SCM_DO_BUILD_DURING_DEPLOYMENT=true` faz o App Service instalar as dependências.
+- **Startup Command** (Configuration → General settings):
+
+  ```
+  gunicorn -w 2 -k uvicorn.workers.UvicornWorker app.main:app --bind 0.0.0.0:8000
+  ```
+
+  | Parte | Por quê |
+  |---|---|
+  | `gunicorn` | gerenciador de processos de produção: reinicia um worker que travar |
+  | `-w 2` | 2 processos (o B1 tem 1 vCPU; 2 workers dão folga sem estourar a memória) |
+  | `-k uvicorn.workers.UvicornWorker` | cada processo roda o FastAPI (ASGI) com Uvicorn |
+  | `app.main:app` | o objeto FastAPI (`app`) dentro de `app/main.py` |
+  | `--bind 0.0.0.0:8000` | porta que o App Service espera para apps Python |
+
+  O arquivo `backend/gunicorn.conf.py` (lido automaticamente pelo Gunicorn) completa a configuração: `timeout = 120`
+  (tempo para a primeira subida — migrações + seed — sem o worker ser morto; ajustável por `GUNICORN_TIMEOUT`) e logs
+  de acesso/erro no **Log stream**.
+
+- Na subida, cada worker roda o *lifespan*: `alembic upgrade head` + seeds, um de cada vez (trava no Postgres). Não é
+  preciso rodar `alembic` à mão.
+- Variáveis (Configuration → Application settings): `DATABASE_URL`, `SECRET_KEY`, `CORS_ORIGINS`, `ADMIN_EMAIL`,
+  `ADMIN_SENHA`, `ADMIN_NOME`, `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER`,
+  `SCM_DO_BUILD_DURING_DEPLOYMENT`. Se a senha do Postgres tiver caracteres especiais (`@ : / # ? %`), eles precisam
+  ir codificados na URL (ex.: `@` → `%40`).
+- Passo a passo no portal: [`docs/azure-passo-a-passo.md`](azure-passo-a-passo.md).
+
+### Compatibilidade com a v1 (Hostinger)
+
+Push na `main` também redeploya a v1 no EasyPanel. Sem as variáveis da Azure o backend usa **SQLite + disco local**
+(como antes), e o mesmo `alembic upgrade head` migra o SQLite da v1 sem perder dados. O `Dockerfile` continua com
+`uvicorn` (um processo) e não roda mais `alembic` no build.
+
+### Backend — EasyPanel (Hostinger VPS) — v1
 
 1. Cada push na branch `main` pode acionar redeploy automático via webhook do EasyPanel
 2. O container executa `uvicorn app.main:app --host 0.0.0.0 --port 8000`

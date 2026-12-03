@@ -86,8 +86,9 @@ Desenvolvido como **Projeto Integrador da UC6** do Curso Técnico em Inteligênc
 
 | Camada | Tecnologia | Função |
 |---|---|---|
-| **Backend** | FastAPI + Uvicorn | API REST |
-| **Banco de dados** | SQLite + SQLAlchemy | Persistência ORM |
+| **Backend** | FastAPI + Uvicorn (Gunicorn em produção) | API REST com camada de serviços |
+| **Arquivos** | Azure Blob Storage (v2) / disco local | Currículos |
+| **Banco de dados** | PostgreSQL (Azure, v2) / SQLite (dev e v1) + SQLAlchemy + Alembic | Persistência ORM e migrações |
 | **Autenticação** | JWT (python-jose) + bcrypt | Login seguro |
 | **Frontend** | Streamlit | Interface web |
 | **Assistente** | Lógica Python (palavras-chave) | Consultas em linguagem natural sem IA externa |
@@ -154,6 +155,18 @@ export ADMIN_SENHA="SuaSenhaForte!"
 
 uvicorn app.main:app --reload --port 8000
 ```
+
+Para usar PostgreSQL localmente, defina `DATABASE_URL` (ex.: `postgresql+psycopg2://postgres:postgres@localhost/agencia`)
+antes de subir. Testes: `cd backend && SECRET_KEY=teste python -m pytest -q` (opcional:
+`TEST_POSTGRES_URL=...` para rodar também o teste de migração no PostgreSQL).
+
+**Produção (Azure App Service) — Startup Command:**
+
+```
+gunicorn -w 2 -k uvicorn.workers.UvicornWorker app.main:app --bind 0.0.0.0:8000
+```
+
+(`backend/gunicorn.conf.py` é lido automaticamente e define `timeout = 120` e os logs no Log stream.)
 
 Na primeira execução o banco é criado (migrações Alembic) e populado automaticamente. Sem `DATABASE_URL`, usa SQLite.
 
@@ -325,6 +338,13 @@ GitHub (branch main)
 ```
 
 **Domínio da API:** `https://api.alvesmotionlab.com.br`
+
+### v2 — Azure (em implantação)
+
+Backend no **Azure App Service** (Gunicorn + Uvicorn), banco **Azure Database for PostgreSQL** (com `pgvector`
+preparado para a fase do chatbot) e currículos no **Azure Blob Storage**. Passo a passo para leigo em
+[`docs/azure-passo-a-passo.md`](docs/azure-passo-a-passo.md); detalhes técnicos em
+[`docs/arquitetura.md`](docs/arquitetura.md#deploy).
 
 ### Comandos úteis no EasyPanel (terminal do container)
 

@@ -201,6 +201,17 @@ A solução é composta por três camadas principais integradas entre si:
 - **Camada de aplicação:** API REST construída com FastAPI, conteinerizada com Docker e executada via servidor Uvicorn em VPS Hostinger gerenciada pelo EasyPanel. Responsável pela lógica de negócio, autenticação JWT e persistência;
 - **Camada de dados:** banco de dados relacional SQLite, gerenciado pelo ORM SQLAlchemy com migrações controladas pelo Alembic. O arquivo do banco persiste em volume Docker (`/data`) independente do ciclo de vida do container.
 
+#### Evolução para a versão 2 (Azure)
+
+A versão descrita acima (v1) continua no ar como histórico. Na versão 2, o backend passa a rodar no **Azure App
+Service** (Gunicorn com workers Uvicorn), o banco de dados passa a ser o **Azure Database for PostgreSQL** (com a
+extensão `pgvector` preparada para a fase do chatbot com recuperação de informação) e os currículos passam a ser
+guardados no **Azure Blob Storage**, num container privado — o download continua passando pelo backend, que confere o
+login e o perfil antes de entregar o arquivo. Internamente, a API ganhou uma **camada de serviços**
+(`backend/app/services/`), onde ficam as regras de negócio e de permissão, e as migrações do banco passaram a ser feitas
+exclusivamente pelo Alembic na inicialização. O mesmo código continua funcionando com SQLite e disco local quando as
+variáveis da Azure não estão definidas, o que mantém a v1 funcionando durante a transição.
+
 ---
 
 ### 5.2 Tecnologias Utilizadas
@@ -213,6 +224,9 @@ A solução é composta por três camadas principais integradas entre si:
 | **SQLAlchemy** | 2.0 | ORM para mapeamento objeto-relacional |
 | **SQLite** | 3.x | Banco de dados relacional embutido |
 | **Alembic** | 1.13 | Controle de migrações do banco de dados |
+| **PostgreSQL** | 16 (Azure Flexible Server) | Banco de dados de produção da v2 (psycopg2 2.9) |
+| **Gunicorn** | 23 | Gerenciador de processos do backend em produção (v2) |
+| **azure-storage-blob** | 12.24 | Armazenamento dos currículos no Azure Blob Storage (v2) |
 | **Pydantic** | 2.9 | Validação de dados e schemas da API |
 | **python-jose** | 3.3 | Geração e validação de tokens JWT |
 | **passlib[bcrypt]** | 1.7.4 | Hash seguro de senhas |
