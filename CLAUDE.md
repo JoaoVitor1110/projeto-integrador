@@ -62,6 +62,10 @@ Ele registra as instruções que o dono do projeto já passou. Não reabra decis
 - Autorização é **sempre** código (JWT + perfil), nunca a LLM. Dados de candidatos são pessoais (LGPD).
 - Frontend: React + Vite + Tailwind v4 + shadcn/ui + Cult UI + Motion, React Router, TanStack Query, Recharts.
 - Chatbot com LLM/RAG/LangChain e dashboard diretoria × operacional: fases seguintes, com design próprio.
+- **Chatbot 100% Azure (decisão do dono, 2026-12-03):** LLM `gpt-4o-mini` e embeddings `text-embedding-3-small` no
+  **Azure OpenAI**; vetores no mesmo PostgreSQL com **pgvector**; LangChain rodando no App Service. Antes de codar,
+  conferir a cota (Azure for Students ≈ 1K TPM). Plano B, ainda na Azure: Ollama numa VM ligada só quando necessário.
+  Nada de Gemini.
 
 ## Comandos
 

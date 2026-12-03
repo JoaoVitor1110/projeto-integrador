@@ -52,6 +52,7 @@ ou connection string. Nomes de recursos, região, plano e URLs públicas podem s
 - [7. Static Web Apps (frontend React)](#7-static-web-apps-frontend-react)
 - [8. Teste ponta a ponta e checklist final](#8-teste-ponta-a-ponta-e-checklist-final)
 - [9. Como economizar e como apagar tudo no fim](#9-como-economizar-e-como-apagar-tudo-no-fim)
+- [10. (Fase do chatbot) Azure OpenAI: conferir cota e criar os modelos](#10-fase-do-chatbot-azure-openai-conferir-cota-e-criar-os-modelos)
 - [Links úteis](#links-úteis)
 
 ---
@@ -760,6 +761,50 @@ Faça na ordem, de preferência numa janela anônima do navegador:
 
 ---
 
+## 10. (Fase do chatbot) Azure OpenAI: conferir cota e criar os modelos
+
+**O que é:** o serviço da Azure que dá acesso aos modelos da OpenAI. Vamos usar dois:
+`gpt-4o-mini` (a LLM que responde no chat) e `text-embedding-3-small` (transforma textos de vagas e candidatos em
+vetores, guardados no próprio PostgreSQL com pgvector).
+
+**Por que precisamos:** é o "cérebro" do chatbot da fase 3 (RAG + LangChain), mantendo tudo dentro da Azure
+(decisão do dono, 2026-12-03).
+
+**Quanto custa (aprox.):** cobra por token usado. Para o volume de um projeto acadêmico, centavos de dólar por mês —
+confira na calculadora de preços.
+
+**⚠️ Limite da assinatura de estudante:** a documentação da Microsoft limita o Azure for Students a cerca de
+**1.000 tokens por minuto** por modelo, e o modelo só pode ser criado numa das suas 5 regiões permitidas se ele existir
+lá. Uma pergunta com RAG gasta 1.500–3.000 tokens. Por isso o **primeiro passo é conferir a cota** antes de qualquer código.
+
+**Passo a passo (conferir a cota — 2 minutos):**
+1. Abra <https://ai.azure.com> (Azure AI Foundry) com a mesma conta.
+2. Procure **Quota / Cota** (em "Management center" / "Centro de gerenciamento").
+3. Veja, para cada uma das suas regiões permitidas, quanto aparece para **gpt-4o-mini** e **text-embedding-3-small**
+   (em TPM = tokens por minuto). Anote no "Registro do que foi feito".
+
+**Passo a passo (criar, se houver cota):**
+1. No portal, **Create a resource / Criar um recurso** → busque **Azure OpenAI** → Resource group `rg-agencia-empregos`,
+   região permitida que tenha cota, plano **Standard S0**.
+2. Abra o recurso → **Go to Azure AI Foundry portal** → **Deployments / Implantações** → **Deploy model** →
+   `gpt-4o-mini` (tipo Standard) e depois `text-embedding-3-small`. Anote os **nomes das implantações**.
+3. No recurso, **Keys and Endpoint / Chaves e ponto de extremidade**: copie o **Endpoint** e uma **Key**.
+4. No App Service → **Configuration / Variáveis de ambiente**, adicione (sem colocar valores neste guia):
+   `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_CHAT_DEPLOYMENT`,
+   `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` (confirmar com o que o backend documentar).
+
+**Como saber que deu certo:** no Foundry, **Playground → Chat**, escolha a implantação `gpt-4o-mini`, mande "olá" e
+receba resposta.
+
+**Erros comuns:**
+- `RequestDisallowedByAzure` → a região escolhida não é uma das 5 permitidas.
+- "Insufficient quota" / cota 0 → a assinatura não libera esse modelo nessa região. **Plano B (ainda na Azure):**
+  embeddings no Azure OpenAI (volume pequeno, cabe devagar na cota) e o chat com **Ollama numa Máquina Virtual** ligada só
+  para testes e apresentação — o código (LangChain) troca de LLM por configuração.
+- 429 "Too Many Requests" durante o uso → bateu o limite de tokens por minuto; espere um minuto.
+
+---
+
 ## Links úteis
 
 - Portal: <https://portal.azure.com>
@@ -773,3 +818,4 @@ Faça na ordem, de preferência numa janela anônima do navegador:
 - App Service — deploy com GitHub Actions: <https://learn.microsoft.com/azure/app-service/deploy-github-actions>
 - Static Web Apps — configuração do build (`app_location`, `output_location`, `env`): <https://learn.microsoft.com/azure/static-web-apps/build-configuration>
 - Static Web Apps — `staticwebapp.config.json` (fallback de rotas): <https://learn.microsoft.com/azure/static-web-apps/configuration>
+- Azure OpenAI — cotas e limites (inclui Azure for Students): <https://learn.microsoft.com/azure/ai-foundry/openai/quotas-limits>

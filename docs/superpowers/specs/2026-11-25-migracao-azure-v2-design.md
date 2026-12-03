@@ -35,6 +35,8 @@ Chatbot com LLM/RAG/LangChain e dashboard diretoria × operacional terão design
 - Dashboard novo diretoria × operacional → Fase 4 (design próprio). Na Fase 1 o dashboard atual é **portado como está** (mesmos KPIs/filtros).
 - Migrar os dados do SQLite de produção. O banco novo começa vazio e é populado pelo seed existente.
 - Ollama em VM na nuvem (fica para a apresentação, se desejado).
+- **Decisão para a Fase 3 (2026-12-03):** chatbot 100% Azure — Azure OpenAI (`gpt-4o-mini` + `text-embedding-3-small`) e
+  pgvector no PostgreSQL. Plano B se a cota de estudante não permitir: Ollama em VM da Azure ligada sob demanda.
 
 **Anti-objetivos (seria fracasso mesmo funcionando)**
 - Estourar os US$ 100 de crédito antes de janeiro (serviços param).
