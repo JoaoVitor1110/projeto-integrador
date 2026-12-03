@@ -246,6 +246,10 @@ projeto-integrador/
     │   ├── models.py             # Modelos ORM (entidades)
     │   ├── schemas.py            # Schemas Pydantic (validação)
     │   ├── auth.py               # Autenticação JWT e bcrypt
+    │   ├── migracoes.py          # (v2) alembic upgrade head no startup, com trava
+    │   ├── seeds.py              # (v2) dados iniciais idempotentes
+    │   ├── storage.py            # (v2) currículos: Azure Blob ou disco local
+    │   ├── services/             # (v2) regras de negócio e permissões por perfil
     │   └── routers/
     │       ├── auth.py           # Rotas de autenticação e usuários
     │       ├── vagas.py          # Rotas de vagas
@@ -259,7 +263,10 @@ projeto-integrador/
             ├── 5f222dc0b381_initial_schema.py
             ├── 063891927353_add_usuarios_table.py
             ├── a1b2c3d4e5f6_add_vaga_fields.py
-            └── b2c3d4e5f6a7_add_descricao_to_vaga.py
+            ├── b2c3d4e5f6a7_add_descricao_to_vaga.py
+            ├── c7e1a2b3d4f5_baseline_v1.py            # (v2) esquema da v1 explícito
+            ├── d8f2b3c4e5a6_candidato_usuario_id.py   # (v2) vínculo candidato ↔ conta
+            └── e9a3c4d5f6b7_extensao_vector.py        # (v2) pgvector no PostgreSQL
 ```
 
 ---
@@ -273,7 +280,7 @@ O banco de dados relacional é composto pelas seguintes entidades:
 | **usuarios** | id, nome, email, senha_hash, perfil (admin/recrutador/visualizador) |
 | **empresas** | id, nome, cnpj, setor, descricao, cidade, estado |
 | **vagas** | id, titulo, local, descricao, salario, modalidade, horario, tipo_contrato, publico_alvo, vaga_pcd, status, data_publicacao, data_abertura, data_fechamento, quantidade_vagas, empresa_id |
-| **candidatos** | id, nome, email, telefone, cidade, estado, data_nascimento |
+| **candidatos** | id, nome, email, telefone, cidade, estado, data_nascimento, curriculo_path, usuario_id *(v2: FK única → usuarios, conta do candidato)* |
 | **candidaturas** | id, candidato_id, vaga_id, data_candidatura, status |
 | **beneficios** | id, nome, descricao |
 | **requisitos** | id, descricao, nivel (obrigatorio/desejavel) |
@@ -376,6 +383,24 @@ Existem três perfis de usuário com permissões distintas:
 | Excluir usuários* | ✅ | ❌ | ❌ |
 
 > \* O administrador não pode excluir a si próprio.
+
+#### Permissões na v2 (LGPD)
+
+Na versão 1, parte das rotas de candidatos era pública, qualquer usuário logado via todas as candidaturas e o vínculo
+entre a conta do candidato e o seu cadastro era feito comparando e-mails no navegador. Como esses são **dados
+pessoais** protegidos pela Lei Geral de Proteção de Dados (Lei nº 13.709/2018), a versão 2 corrigiu o controle de acesso:
+
+- **todas as rotas exigem login** (exceto login, auto-cadastro e a verificação de saúde `GET /`);
+- o vínculo passou a ser uma coluna do banco, `candidatos.usuario_id`, preenchida automaticamente para os e-mails que já
+  eram iguais e no auto-cadastro;
+- o **candidato** vê e edita só o próprio cadastro, currículo e candidaturas (`GET/PUT /candidatos/me`) e só se candidata
+  em nome próprio;
+- o **recrutador** vê os candidatos e as candidaturas **das vagas sob sua responsabilidade** e só altera o status delas;
+- o **admin** vê tudo.
+
+As regras ficam numa camada de serviços do backend (`backend/app/services/`), e não na interface: qualquer cliente
+(Streamlit, React ou o futuro chatbot com LLM) recebe somente o que o perfil permite. A autorização é sempre feita
+pelo código, a partir do token JWT — nunca por um modelo de linguagem.
 
 ---
 
@@ -499,18 +524,21 @@ A documentação interativa completa (Swagger UI) está disponível em:
 | PUT | /vagas/{id} | Atualiza vaga | Admin/Recrutador |
 | DELETE | /vagas/{id} | Exclui vaga | Admin/Recrutador |
 | GET | /empresas/ | Lista empresas | Autenticado |
-| POST | /empresas/ | Cria empresa | Admin |
+| POST | /empresas/ | Cria empresa | Admin/Recrutador |
 | GET | /empresas/{id} | Detalhe de empresa | Autenticado |
-| PUT | /empresas/{id} | Atualiza empresa | Admin |
-| DELETE | /empresas/{id} | Exclui empresa | Admin |
-| GET | /candidatos/ | Lista candidatos | Autenticado |
-| POST | /candidatos/ | Cria perfil de candidato | Autenticado |
-| GET | /candidatos/{id} | Detalhe de candidato | Autenticado |
-| PUT | /candidatos/{id} | Atualiza candidato | Autenticado |
-| GET | /candidaturas/ | Lista candidaturas (filtro: ?vaga_id=) | Autenticado |
-| POST | /candidaturas/ | Registra candidatura | Autenticado |
+| PUT | /empresas/{id} | Atualiza empresa | Admin/Recrutador |
+| DELETE | /empresas/{id} | Exclui empresa | Admin/Recrutador |
+| GET | /candidatos/ | Lista candidatos visíveis ao perfil | Autenticado (filtrado) |
+| POST | /candidatos/ | Cria candidato (admin) ou o próprio cadastro (candidato) | Admin/Candidato |
+| GET/PUT | /candidatos/me | Cadastro do candidato logado (v2) | Autenticado |
+| GET | /candidatos/{id} | Detalhe de candidato | Admin, dono ou recrutador da vaga |
+| PUT | /candidatos/{id} | Atualiza candidato | Admin ou dono |
+| DELETE | /candidatos/{id} | Exclui candidato | Admin |
+| POST/GET | /candidatos/{id}/curriculo | Envia / baixa currículo | Admin ou dono / + recrutador da vaga |
+| GET | /candidaturas/ | Lista candidaturas visíveis ao perfil (filtros: vaga_id, candidato_id, status) | Autenticado (filtrado) |
+| POST | /candidaturas/ | Registra candidatura (candidato só para si) | Autenticado |
 | GET | /candidaturas/{id} | Detalhe de candidatura | Autenticado |
-| PUT | /candidaturas/{id}/status | Atualiza status da candidatura | Admin/Recrutador |
+| PUT | /candidaturas/{id}/status | Atualiza status da candidatura | Admin ou recrutador da vaga |
 
 ---
 

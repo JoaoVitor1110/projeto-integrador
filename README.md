@@ -114,7 +114,11 @@ projeto-integrador/
     │   ├── models.py             # Modelos ORM (Vaga, Empresa, Candidato, ...)
     │   ├── schemas.py            # Schemas Pydantic (request/response)
     │   ├── auth.py               # JWT + bcrypt + dependências de perfil
-    │   └── routers/
+    │   ├── migracoes.py          # alembic upgrade head no startup (com trava)
+    │   ├── seeds.py              # dados iniciais idempotentes
+    │   ├── storage.py            # currículos: Azure Blob ou disco local
+    │   ├── services/             # regras de negócio + permissões por perfil (LGPD)
+    │   └── routers/              # camada HTTP fina, chama os serviços
     │       ├── auth.py           # Login, registro, usuários, recrutadores
     │       ├── vagas.py          # CRUD vagas + atribuição de recrutador
     │       ├── empresas.py       # CRUD empresas (com cascade delete)
@@ -185,6 +189,9 @@ streamlit run streamlit_app.py
 | `EXTRA_ADMIN_SENHA` | Não | Senha do admin extra |
 | `EXTRA_ADMIN_NOME` | Não | Nome do admin extra (padrão: `Admin Extra`) |
 | `CORS_ORIGINS` | Não | Origens permitidas separadas por vírgula |
+| `AZURE_STORAGE_CONNECTION_STRING` | Não | Se definida, currículos vão para o Azure Blob Storage; sem ela, disco local |
+| `AZURE_STORAGE_CONTAINER` | Não | Container dos currículos (padrão `curriculos`, privado) |
+| `UPLOAD_DIR` | Não | Pasta dos currículos no modo disco local (padrão `backend/uploads/curriculos`) |
 | `DATABASE_URL` | Não | Banco de dados. Sem ela, usa SQLite (`sqlite:///./agencia_empregos.db`). Na Azure: `postgresql+psycopg2://usuario:senha@servidor.postgres.database.azure.com:5432/agencia?sslmode=require` (também aceita `postgres://...`) |
 
 > **Contas de demonstração (recrutadoras):** na primeira inicialização, 9 contas de recrutadora são criadas com senhas geradas aleatoriamente e impressas **uma única vez** no log do container. Para consultá-las: `docker logs <container> | grep "@agencia.com"`. Essas contas são apenas para demonstração — troque as senhas em produção real.
@@ -243,23 +250,28 @@ Para migrar manualmente: `cd backend && python -m app.migracoes` (ou `alembic up
 
 | Método | Rota | Descrição | Auth |
 |---|---|---|---|
-| POST | `/auth/registro` | Auto-cadastro (cria conta + perfil candidato) | Não |
+| GET | `/` | Verificação de saúde | Não |
+| POST | `/auth/registro` | Auto-cadastro (cria conta + candidato vinculado) | Não |
 | POST | `/auth/login` | Login — retorna JWT (form: `username` + `password`) | Não |
 | GET | `/auth/me` | Dados do usuário logado | Sim |
 | GET/POST | `/auth/usuarios` | Listar / criar usuários | Admin |
 | DELETE | `/auth/usuarios/{id}` | Excluir usuário | Admin |
 | GET | `/auth/recrutadores` | Listar admins e recrutadores | Sim |
-| GET/POST | `/vagas/` | Listar (com filtros) / criar vagas | Sim |
-| GET/PUT/DELETE | `/vagas/{id}` | Detalhe / editar / excluir vaga | Sim |
+| GET/POST | `/vagas/` | Listar (com filtros) / criar vagas | Sim / Recrutador+ |
+| GET/PUT/DELETE | `/vagas/{id}` | Detalhe / editar / excluir vaga | Sim / Recrutador+ |
 | PATCH | `/vagas/{id}/recrutador` | Atribuir / reatribuir recrutador | Recrutador+ |
-| GET/POST | `/empresas/` | Listar / criar empresas | Sim |
-| GET/PUT/DELETE | `/empresas/{id}` | Detalhe / editar / excluir empresa (cascade) | Sim |
-| GET/POST | `/candidatos/` | Listar / criar candidatos | Sim |
-| GET/PUT/DELETE | `/candidatos/{id}` | Detalhe / editar / excluir candidato | Sim |
-| POST | `/candidatos/{id}/curriculo` | Upload de currículo (PDF/DOCX) | Sim |
-| GET | `/candidatos/{id}/curriculo` | Download do currículo | Sim |
-| GET/POST | `/candidaturas/` | Listar (com filtros) / criar candidaturas | Sim |
-| PUT | `/candidaturas/{id}/status` | Atualizar status | Recrutador+ |
+| GET/POST | `/empresas/` | Listar / criar empresas | Sim / Recrutador+ |
+| GET/PUT/DELETE | `/empresas/{id}` | Detalhe / editar / excluir empresa (cascade) | Sim / Recrutador+ |
+| GET/POST | `/candidatos/` | Listar (filtrado por perfil) / criar candidatos | Sim |
+| GET/PUT | `/candidatos/me` | Cadastro do candidato logado | Sim |
+| GET/PUT/DELETE | `/candidatos/{id}` | Detalhe / editar / excluir candidato | Por perfil / Admin ou dono / Admin |
+| POST | `/candidatos/{id}/curriculo` | Upload de currículo (PDF/DOCX, até 10 MB) | Admin ou dono |
+| GET | `/candidatos/{id}/curriculo` | Download do currículo | Admin, dono ou recrutador da vaga |
+| GET/POST | `/candidaturas/` | Listar (filtrado por perfil) / criar candidaturas | Sim |
+| PUT | `/candidaturas/{id}/status` | Atualizar status | Admin ou recrutador da vaga |
+
+**Permissões (v2, LGPD):** o candidato vê só os próprios dados; o recrutador vê candidatos e candidaturas das vagas
+dele; o admin vê tudo. Detalhes e mudanças de contrato em [`docs/api.md`](docs/api.md).
 
 **Filtros disponíveis em `GET /vagas/`:** `modalidade`, `tipo_contrato`, `vaga_pcd`, `status`, `recrutador_id`
 

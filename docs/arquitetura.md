@@ -40,22 +40,46 @@ SQLite, `flock` num arquivo `<banco>.lock` (no Windows, onde não existe `flock`
   para `postgresql+psycopg2://`. No Postgres o engine usa `pool_pre_ping` (a Azure fecha conexões ociosas).
 - Sem `DATABASE_URL` → SQLite em `./agencia_empregos.db` (desenvolvimento, v1 na Hostinger e testes).
 
-### Routers
+### Routers (camada HTTP, fina)
 
 | Arquivo | Prefixo | Responsabilidade |
 |---|---|---|
 | `routers/auth.py` | `/auth` | Login, registro, CRUD de usuários, listagem de recrutadores |
 | `routers/vagas.py` | `/vagas` | CRUD de vagas, atribuição de recrutador, filtros |
 | `routers/empresas.py` | `/empresas` | CRUD de empresas |
-| `routers/candidatos.py` | `/candidatos` | CRUD de candidatos, upload/download de currículo |
+| `routers/candidatos.py` | `/candidatos` | CRUD de candidatos, `/candidatos/me`, upload/download de currículo |
 | `routers/candidaturas.py` | `/candidaturas` | CRUD de candidaturas, atualização de status |
 
-### Autenticação e autorização
+Os routers só leem a requisição, pegam o usuário logado (`Depends(get_usuario_atual)`) e chamam um serviço.
 
-- `auth.py` implementa JWT com `python-jose` e hash bcrypt com `passlib`
-- `get_usuario_atual` — extrai o usuário do token, injetado via `Depends`
-- `exigir_perfil(*perfis)` — dependência de autorização por perfil; retorna 403 se o perfil não for permitido
-- `_ESCRITORES` em `vagas.py` — shorthand para exigir `admin` ou `recrutador`
+### Camada de serviços — `app/services/` (v2)
+
+Toda regra de negócio e de permissão fica aqui. Cada função recebe a sessão do banco e o **usuário atual**, por
+exemplo `vagas_service.listar(db, usuario, filtros)` ou `candidatos_service.obter(db, usuario, id)`. Motivo: na Fase 3
+as ferramentas do LangChain vão chamar essas mesmas funções e herdar as mesmas permissões — a autorização é sempre
+código, nunca a LLM.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `services/erros.py` | `NaoEncontrado` (404), `SemPermissao` (403), `RequisicaoInvalida` (400), `NaoAutenticado` (401) — sem depender do FastAPI; o `main.py` converte em `{"detail": ...}` |
+| `services/permissoes.py` | quem vê o quê: `filtrar_candidatos`, `filtrar_candidaturas`, `pode_ver_candidato`, `gerencia_vaga`, `candidato_do_usuario` |
+| `services/usuarios_service.py` | registro (cria candidato vinculado), login, CRUD de usuários |
+| `services/empresas_service.py` | CRUD de empresas (exclusão em cascata) |
+| `services/vagas_service.py` | filtros, CRUD, atribuição de recrutador, benefícios/requisitos |
+| `services/candidatos_service.py` | cadastro, "meu cadastro", currículo (usa `app/storage.py`) |
+| `services/candidaturas_service.py` | inscrição e status |
+
+**Regras de perfil (LGPD — design, seção 6, item 9):**
+
+| | admin | recrutador | visualizador (candidato) |
+|---|---|---|---|
+| Vagas e empresas | lê e escreve | lê e escreve | só lê |
+| Candidatos | todos | inscritos nas vagas dele (só leitura) | só o próprio (lê e edita, sem trocar e-mail) |
+| Currículo | envia e baixa | baixa dos inscritos nas vagas dele | envia e baixa o próprio |
+| Candidaturas | todas | das vagas dele; muda status delas | as próprias; cria só para si, sempre `pendente` |
+| Usuários | gerencia | — | — |
+
+O vínculo candidato ↔ conta é a coluna `candidatos.usuario_id` (antes o Streamlit comparava e-mails no navegador).
 
 ### Modelos ORM — `models.py`
 
@@ -88,7 +112,8 @@ Requisito
 
 Candidato
   ├── id, nome, email, telefone, cidade, estado, data_nascimento
-  ├── curriculo_path (caminho do arquivo no container, nullable)
+  ├── curriculo_path (nome do arquivo/blob do currículo, nullable)
+  ├── usuario_id (FK → Usuario, única, nullable — conta de login do candidato)
   └── candidaturas (1:N)
 
 Candidatura
@@ -96,13 +121,21 @@ Candidatura
   └── status (pendente | em_analise | aprovado | reprovado)
 ```
 
-### Upload de currículos
+### Armazenamento de currículos — `app/storage.py` (v2)
 
-- Arquivos salvos em `/app/uploads/curriculos/` no container
-- Nome do arquivo: `candidato_{id}_{uuid8}{ext}`
-- Tipos aceitos: `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `application/msword`
-- Upload substitui o arquivo anterior automaticamente
-- Download autenticado via `GET /candidatos/{id}/curriculo`
+Interface com três operações — `salvar(nome, dados, content_type)`, `baixar(nome)`, `remover(nome)` — e duas
+implementações, escolhidas pelas variáveis de ambiente:
+
+| Situação | Implementação | Onde fica o arquivo |
+|---|---|---|
+| `AZURE_STORAGE_CONNECTION_STRING` definida | `ArmazenamentoBlob` | Azure Blob Storage, container `AZURE_STORAGE_CONTAINER` (padrão `curriculos`, privado; criado se não existir) |
+| sem a variável (dev, testes, v1 na Hostinger) | `ArmazenamentoLocal` | pasta `UPLOAD_DIR` (padrão `backend/uploads/curriculos` = `/app/uploads/curriculos` no Docker, como na v1) |
+
+- `candidatos.curriculo_path` guarda só o **nome** (`candidato_{id}_{uuid8}{ext}`). Registros da v1 têm o caminho
+  absoluto; o disco local usa só o nome final, então continuam funcionando (e `..` não sai da pasta).
+- Tipos aceitos: PDF, DOCX e DOC, até 10 MB. Novo upload apaga o arquivo anterior.
+- Download sempre pelo backend (`GET /candidatos/{id}/curriculo`), que confere login e perfil antes de ler o arquivo.
+- Nos testes, `get_armazenamento` é trocado por uma pasta temporária (`app.dependency_overrides`).
 
 ---
 
@@ -212,7 +245,8 @@ arquivo gerado (no SQLite o modo *batch* é usado automaticamente).
 | Autorização | Verificação de perfil em cada endpoint sensível |
 | Admin único | Proteção contra exclusão do último admin |
 | Auto-exclusão | Admin não pode excluir o próprio usuário |
-| Currículos | Acesso autenticado; UUID no nome do arquivo evita colisões |
+| Currículos | Download só pelo backend, conferindo perfil; Blob privado em produção; UUID no nome evita colisões |
+| Dados pessoais (LGPD) | Candidatos/candidaturas filtrados por perfil na camada de serviços; vínculo por `usuario_id` |
 
 ---
 

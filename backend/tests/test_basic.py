@@ -1,57 +1,9 @@
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-
-from app.main import app
-from app.database import Base, get_db
 from app import models
-from app.auth import hash_senha
-
-TEST_DATABASE_URL = "sqlite://"
-test_engine = create_engine(
-    TEST_DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
-
-Base.metadata.create_all(bind=test_engine)
+from tests.apoio import client, criar_usuario
 
 
-def override_get_db():
-    db = TestingSessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
-app.dependency_overrides[get_db] = override_get_db
-client = TestClient(app)
-
-
-# ── fixtures ────────────────────────────────────────────────────────────────
-
-@pytest.fixture(autouse=True)
-def limpar_bd():
-    Base.metadata.drop_all(bind=test_engine)
-    Base.metadata.create_all(bind=test_engine)
-
-
-def _criar_usuario(perfil: models.PerfilEnum) -> dict:
-    email = f"{perfil.value}@teste.com"
-    db = TestingSessionLocal()
-    try:
-        u = models.Usuario(nome=perfil.value, email=email, senha_hash=hash_senha("senha123"), perfil=perfil)
-        db.add(u)
-        db.commit()
-    finally:
-        db.close()
-    resp = client.post("/auth/login", data={"username": email, "password": "senha123"})
-    assert resp.status_code == 200
-    return resp.json()["access_token"]
+def _criar_usuario(perfil: models.PerfilEnum) -> str:
+    return criar_usuario(perfil)[1]
 
 
 def _headers(token: str) -> dict:
@@ -143,17 +95,20 @@ def test_criar_vaga_sem_token_retorna_401():
     assert r.status_code == 401
 
 
-def test_listar_vagas_publico():
-    r = client.get("/vagas/")
+def test_listar_vagas_exige_login():
+    # v2 (design, seção 6, item 9): todo endpoint exige login
+    assert client.get("/vagas/").status_code == 401
+    token = _criar_usuario(models.PerfilEnum.visualizador)
+    r = client.get("/vagas/", headers=_headers(token))
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
 
-def test_criar_candidato_publico():
-    r = client.post("/candidatos/", json={
-        "nome": "João", "email": "joao@email.com",
-        "cidade": "SP", "estado": "SP",
-    })
+def test_criar_candidato_exige_login():
+    # v2: antes era público; agora sem token → 401 e o admin cadastra normalmente
+    dados = {"nome": "João", "email": "joao@email.com", "cidade": "SP", "estado": "SP"}
+    assert client.post("/candidatos/", json=dados).status_code == 401
+    r = client.post("/candidatos/", json=dados, headers=_headers(_criar_usuario(models.PerfilEnum.admin)))
     assert r.status_code == 200
     assert r.json()["nome"] == "João"
 

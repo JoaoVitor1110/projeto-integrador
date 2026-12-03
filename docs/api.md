@@ -7,6 +7,10 @@ Documentação interativa (Swagger): `https://api.alvesmotionlab.com.br/docs`
 
 ## Autenticação
 
+> **v2:** todos os endpoints exigem login, exceto `GET /` (verificação de saúde), `POST /auth/login` e
+> `POST /auth/registro`. Sem token → **401**; com token mas sem permissão → **403**. As regras de perfil ficam na
+> camada de serviços do backend (`backend/app/services/`), não no frontend.
+
 Todos os endpoints marcados com 🔒 exigem o header:
 
 ```
@@ -19,16 +23,36 @@ O token é obtido no endpoint `POST /auth/login`.
 
 | Perfil | Permissões |
 |---|---|
-| `admin` | Acesso total — gerencia usuários, empresas, vagas, candidatos |
-| `recrutador` | Cria e edita vagas, atribui recrutadores, atualiza status de candidaturas, baixa currículos |
-| `visualizador` | Lê vagas, cria candidaturas próprias, edita perfil e envia currículo |
+| `admin` | Acesso total — gerencia usuários, empresas, vagas, candidatos e candidaturas |
+| `recrutador` | Cria e edita vagas e empresas, atribui recrutadores. Vê **só os candidatos e candidaturas das vagas dele** (`vagas.recrutador_id`), atualiza o status dessas candidaturas e baixa esses currículos |
+| `visualizador` | Candidato: lê vagas e empresas; vê e edita **só o próprio** cadastro, currículo e candidaturas; candidata-se só em nome próprio |
+
+### Mudanças de contrato na v2 (permissões / LGPD)
+
+| Endpoint | v1 | v2 |
+|---|---|---|
+| `GET /vagas/`, `GET /vagas/{id}`, `GET /empresas/`, `GET /empresas/{id}` | públicos | exigem login |
+| `GET/POST/PUT /candidatos/...` | públicos | exigem login; lista filtrada por perfil; item não permitido → 403 |
+| `GET /candidaturas/` | qualquer logado via todas | lista filtrada por perfil |
+| `POST /candidaturas/` | qualquer candidato/vaga | visualizador só para o próprio candidato, em vaga aberta, sempre `pendente`; recrutador só em vagas dele; duplicada → 400 |
+| `PUT /candidaturas/{id}/status` | qualquer recrutador | admin ou o recrutador responsável pela vaga |
+| `POST /auth/registro` | criava candidato sem vínculo | cria candidato vinculado (`usuario_id`) |
+| `PUT /vagas/{id}` | zerava campos não enviados | atualiza só os campos enviados; `beneficios_nomes`/`requisitos_lista`, se enviados, substituem as listas |
+| `DELETE /vagas/{id}`, `DELETE /candidatos/{id}` | erro 500 se houvesse candidaturas | removem as candidaturas junto |
+| `CandidatoResponse` | — | novo campo `usuario_id` (conta vinculada; `null` se cadastrado pelo admin) |
+| Novos | — | `GET/PUT /candidatos/me`, `POST /chat`, `GET /dashboard/resumo` |
+
+Erros seguem o formato padrão do FastAPI: `{"detail": "mensagem"}`.
 
 ---
 
 ## Auth
 
 ### `POST /auth/registro`
-Cria uma conta de candidato (perfil `visualizador`) e retorna o token JWT.
+Cria uma conta de candidato (perfil `visualizador`) e retorna o token JWT. Também cria o cadastro de candidato **já
+vinculado** à conta (`candidatos.usuario_id`). Se já existir um candidato com o mesmo e-mail (cadastrado pelo admin),
+ele **não** é vinculado automaticamente (não há verificação de e-mail; vincular exporia dados de outra pessoa) — a
+agência resolve editando ou removendo o cadastro antigo.
 
 **Body:**
 ```json
@@ -85,7 +109,8 @@ Cria um usuário com qualquer perfil.
 ---
 
 ### `DELETE /auth/usuarios/{id}` 🔒 (admin)
-Exclui um usuário. Não é possível excluir a si mesmo nem o último admin.
+Exclui um usuário. Não é possível excluir a si mesmo nem o último admin. As vagas do usuário ficam sem recrutador e o
+cadastro de candidato vinculado (se houver) fica sem conta.
 
 ---
 
@@ -106,8 +131,9 @@ Lista vagas com filtros opcionais via query params.
 | `vaga_pcd` | bool | `true`, `false` |
 | `status` | string | `aberta`, `encerrada` |
 | `recrutador_id` | int | ID do usuário recrutador |
+| `empresa_id` | int | ID da empresa (novo na v2) |
 
-**Resposta:** array de `VagaResponse`.
+**Resposta:** array de `VagaResponse`. Todas as vagas são visíveis a qualquer usuário logado.
 
 ---
 
@@ -145,7 +171,9 @@ Retorna detalhes completos de uma vaga, incluindo empresa, recrutador, benefíci
 ---
 
 ### `PUT /vagas/{id}` 🔒 (recrutador+)
-Atualiza todos os campos da vaga. Ao mudar o status para `encerrada`, `data_fechamento` é preenchido automaticamente se não fornecido.
+Atualiza os campos **enviados** no JSON (os ausentes ficam como estão). Ao mudar o status para `encerrada`,
+`data_fechamento` é preenchido automaticamente se não fornecido. Se `beneficios_nomes` ou `requisitos_lista` forem
+enviados, substituem as listas atuais da vaga. Empresa inexistente → 404; `recrutador_id` sem perfil de recrutador → 400.
 
 ---
 
@@ -159,7 +187,7 @@ Retorna erro 400 se o usuário indicado não tiver perfil `admin` ou `recrutador
 ---
 
 ### `DELETE /vagas/{id}` 🔒 (recrutador+)
-Exclui uma vaga. Retorna 204 sem corpo.
+Exclui uma vaga e as candidaturas dela. Retorna 204 sem corpo.
 
 ---
 
@@ -168,8 +196,9 @@ Exclui uma vaga. Retorna 204 sem corpo.
 ### `GET /empresas/` 🔒
 Lista todas as empresas.
 
-### `POST /empresas/` 🔒 (admin)
-Cria uma empresa. O campo `cnpj` é opcional.
+### `POST /empresas/` 🔒 (recrutador+)
+Cria uma empresa. O campo `cnpj` é opcional. (O backend sempre permitiu admin e recrutador; a documentação antiga
+dizia só admin.)
 
 **Body:**
 ```json
@@ -184,18 +213,31 @@ Cria uma empresa. O campo `cnpj` é opcional.
 ```
 
 ### `GET /empresas/{id}` 🔒
-### `PUT /empresas/{id}` 🔒 (admin)
-### `DELETE /empresas/{id}` 🔒 (admin)
+### `PUT /empresas/{id}` 🔒 (recrutador+)
+### `DELETE /empresas/{id}` 🔒 (recrutador+)
+Remove a empresa e, em cascata, as vagas, candidaturas e vínculos dela.
 
 ---
 
 ## Candidatos
 
-### `GET /candidatos/` 🔒
-Lista candidatos.
+> Dados pessoais (LGPD). Admin vê todos; recrutador vê os candidatos inscritos nas vagas dele; o candidato vê só o
+> próprio cadastro (`usuario_id` = id da conta).
 
-### `POST /candidatos/` 🔒
-Cria perfil de candidato.
+### `GET /candidatos/` 🔒
+Lista os candidatos **visíveis ao perfil** (admin: todos; recrutador: inscritos nas vagas dele; visualizador: lista
+com só o próprio cadastro, ou vazia).
+
+### `GET /candidatos/me` 🔒
+Cadastro de candidato vinculado à conta logada. **404** se ainda não houver.
+
+### `PUT /candidatos/me` 🔒
+Atualiza o próprio cadastro (body igual ao `POST`). Se o visualizador ainda não tiver cadastro, cria um já vinculado.
+O e-mail do cadastro é sempre o da conta (o campo `email` enviado é ignorado).
+
+### `POST /candidatos/` 🔒 (admin ou visualizador)
+Admin: cadastra qualquer candidato (sem conta vinculada). Visualizador: cria o **próprio** cadastro, vinculado e com o
+e-mail da conta (400 se já tiver um). Recrutador → 403. E-mail repetido → 400.
 
 **Body:**
 ```json
@@ -209,39 +251,57 @@ Cria perfil de candidato.
 }
 ```
 
+**Resposta (`CandidatoResponse`):** os campos acima + `id`, `curriculo_path` (nome do arquivo, ou `null`) e
+`usuario_id` (conta vinculada, ou `null`).
+
 ### `GET /candidatos/{id}` 🔒
-### `PUT /candidatos/{id}` 🔒
+Admin, o dono do cadastro ou recrutador de uma vaga em que o candidato se inscreveu. Caso contrário → 403.
+
+### `PUT /candidatos/{id}` 🔒 (admin ou dono)
+Admin edita qualquer cadastro; o dono edita o próprio (sem trocar o e-mail). Recrutador → 403.
+
 ### `DELETE /candidatos/{id}` 🔒 (admin)
+Remove o candidato, as candidaturas dele e o arquivo do currículo.
 
 ---
 
-### `POST /candidatos/{id}/curriculo` 🔒
-Upload do currículo do candidato. Substitui o arquivo anterior automaticamente.
+### `POST /candidatos/{id}/curriculo` 🔒 (admin ou dono)
+Upload do currículo do candidato. Substitui (e apaga) o arquivo anterior automaticamente.
 
-**Content-Type:** `multipart/form-data` — campo `file` (PDF, DOCX ou DOC).
+**Content-Type:** `multipart/form-data` — campo `file` (PDF, DOCX ou DOC, até **10 MB**).
 
-**Resposta 200:** `CandidatoResponse` com `curriculo_path` preenchido.
+**Resposta 200:** `CandidatoResponse` com `curriculo_path` preenchido (nome do arquivo/blob, ex.:
+`candidato_5_1a2b3c4d.pdf`). Em produção o arquivo vai para o Azure Blob Storage (container privado).
 
 ---
 
 ### `GET /candidatos/{id}/curriculo` 🔒
-Download do currículo do candidato.
+Download do currículo — mesmas regras de `GET /candidatos/{id}`. O arquivo passa sempre pelo backend (o blob não é
+público).
 
-**Resposta:** arquivo binário com `Content-Disposition: attachment`.
+**Resposta:** arquivo binário com `Content-Disposition: attachment` (header exposto ao navegador via CORS).
 
 ---
 
 ## Candidaturas
 
 ### `GET /candidaturas/` 🔒
-Lista candidaturas. Filtros: `vaga_id`, `candidato_id`.
+Lista as candidaturas **visíveis ao perfil** (admin: todas; recrutador: das vagas dele; visualizador: as próprias).
+Filtros: `vaga_id`, `candidato_id`, `status`.
+
+### `GET /candidaturas/{id}` 🔒
+Mesmas regras da lista; caso contrário → 403.
 
 ### `POST /candidaturas/` 🔒
 Inscreve um candidato em uma vaga. Status inicial: `pendente`.
 
 **Body:** `{ "candidato_id": 5, "vaga_id": 2 }`
 
-### `PUT /candidaturas/{id}/status` 🔒 (recrutador+)
+- visualizador: só com o próprio `candidato_id`, só em vaga `aberta`; `status`/`data_candidatura` enviados são ignorados;
+- recrutador: em vagas sob responsabilidade dele; admin: qualquer uma;
+- vaga ou candidato inexistente → 404; candidato já inscrito na vaga → 400.
+
+### `PUT /candidaturas/{id}/status` 🔒 (admin ou recrutador da vaga)
 Atualiza o status. **Valores:** `pendente` · `em_analise` · `aprovado` · `reprovado`
 
 **Body:** `{ "status": "em_analise" }`

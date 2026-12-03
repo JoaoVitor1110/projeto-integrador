@@ -82,7 +82,8 @@ class CandidatoCreate(BaseModel):
 class CandidatoResponse(CandidatoCreate):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    curriculo_path: Optional[str] = None
+    curriculo_path: Optional[str] = None  # nome do arquivo/blob; o download é por GET /candidatos/{id}/curriculo
+    usuario_id: Optional[int] = None      # conta vinculada (nulo se cadastrado pelo admin)
 
 # Candidatura
 class CandidaturaCreate(BaseModel):

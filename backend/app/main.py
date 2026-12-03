@@ -2,14 +2,16 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.database import engine
 from app.migracoes import aplicar_migracoes, trava_de_inicializacao
 from app.routers import empresas, vagas, candidatos, candidaturas
 from app.routers import auth as auth_router
 from app.seeds import rodar_seeds
+from app.services.erros import ErroDeNegocio, NaoAutenticado
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
 
@@ -46,7 +48,15 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["Content-Disposition"],  # o frontend lê o nome do currículo baixado
 )
+
+
+@app.exception_handler(ErroDeNegocio)
+async def _erro_de_negocio(_request: Request, exc: ErroDeNegocio):
+    """Converte os erros da camada de serviços no mesmo formato do HTTPException ({"detail": ...})."""
+    headers = {"WWW-Authenticate": "Bearer"} if isinstance(exc, NaoAutenticado) else None
+    return JSONResponse(status_code=exc.status_http, content={"detail": exc.mensagem}, headers=headers)
 
 app.include_router(auth_router.router,    prefix="/auth",         tags=["Auth"])
 app.include_router(empresas.router,       prefix="/empresas",     tags=["Empresas"])
