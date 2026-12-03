@@ -308,6 +308,32 @@ Atualiza o status. **Valores:** `pendente` · `em_analise` · `aprovado` · `rep
 
 ---
 
+## Chat (assistente)
+
+### `POST /chat` 🔒
+Assistente por palavras-chave (antes rodava dentro do Streamlit, em `_responder_chatbot`). Mesmas palavras-chave e
+textos da v1; os dados vêm da camada de serviços com o usuário logado, então o chat respeita as permissões:
+o candidato vê só as próprias candidaturas e não consulta candidatos; o recrutador vê os das vagas dele.
+O contrato não deve mudar quando o motor virar LangChain (Fase 3).
+
+**Body:** `{ "mensagem": "vagas remotas" }` (1 a 1000 caracteres)
+
+**Resposta 200:**
+```json
+{
+  "resposta": "Encontrei **3** vaga(s):\n_Clique em **Ver vaga** para abrir os detalhes._",
+  "vagas": [ { "id": 9, "titulo": "Analista de Marketing", "empresa": { "nome": "Natura" }, "...": "..." } ]
+}
+```
+
+- `resposta`: texto em Markdown.
+- `vagas`: até 10 itens no mesmo formato de `GET /vagas/` (`VagaResponse`), para os cards clicáveis; lista vazia quando
+  a pergunta não é sobre vagas.
+- Atalhos usados na tela: "vagas abertas", "vagas remotas", "vagas pcd", "vagas CLT", "vagas PJ", "estágio",
+  "candidaturas pendentes", "candidaturas aprovadas", "resumo geral".
+
+---
+
 ## Dashboard
 
 ### `GET /dashboard/resumo` 🔒 (admin ou recrutador)

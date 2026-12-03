@@ -269,6 +269,7 @@ Para migrar manualmente: `cd backend && python -m app.migracoes` (ou `alembic up
 | GET | `/candidatos/{id}/curriculo` | Download do currículo | Admin, dono ou recrutador da vaga |
 | GET/POST | `/candidaturas/` | Listar (filtrado por perfil) / criar candidaturas | Sim |
 | PUT | `/candidaturas/{id}/status` | Atualizar status | Admin ou recrutador da vaga |
+| POST | `/chat` | Assistente por palavras-chave (`{"mensagem"}` → `{"resposta", "vagas"}`) | Sim (respostas filtradas por perfil) |
 | GET | `/dashboard/resumo` | KPIs e agregados do dashboard (filtros: `recrutador_id`, `status`, `modalidade`, `empresa_id`) | Admin / Recrutador (só as dele) |
 
 **Permissões (v2, LGPD):** o candidato vê só os próprios dados; o recrutador vê candidatos e candidaturas das vagas
@@ -281,6 +282,8 @@ dele; o admin vê tudo. Detalhes e mudanças de contrato em [`docs/api.md`](docs
 ## Assistente por Palavras-Chave
 
 O assistente integrado ao chat responde perguntas em linguagem natural sem depender de IA externa. Ele identifica a intenção pelo texto digitado e consulta a API em tempo real.
+
+Na v2 a lógica foi movida do Streamlit para o backend: `POST /chat` (`{"mensagem"}` → `{"resposta", "vagas"}`), em `backend/app/services/chat_service.py`. Ele usa a mesma camada de serviços da API, então respeita as permissões de cada perfil (o candidato não vê dados de outros candidatos).
 
 ### Botões de atalho
 

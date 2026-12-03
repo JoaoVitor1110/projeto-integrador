@@ -50,6 +50,7 @@ SQLite, `flock` num arquivo `<banco>.lock` (no Windows, onde não existe `flock`
 | `routers/candidatos.py` | `/candidatos` | CRUD de candidatos, `/candidatos/me`, upload/download de currículo |
 | `routers/candidaturas.py` | `/candidaturas` | CRUD de candidaturas, atualização de status |
 | `routers/dashboard.py` | `/dashboard` | `GET /dashboard/resumo` (KPIs e agregados, por perfil) |
+| `routers/chat.py` | `/chat` | `POST /chat` (assistente) |
 
 Os routers só leem a requisição, pegam o usuário logado (`Depends(get_usuario_atual)`) e chamam um serviço.
 
@@ -70,6 +71,7 @@ código, nunca a LLM.
 | `services/candidatos_service.py` | cadastro, "meu cadastro", currículo (usa `app/storage.py`) |
 | `services/candidaturas_service.py` | inscrição e status |
 | `services/dashboard_service.py` | agregados do `GET /dashboard/resumo` (antes calculados no Streamlit) |
+| `services/chat_service.py` | assistente por palavras-chave do `POST /chat` (porta de `_responder_chatbot`), usando os outros serviços |
 
 **Regras de perfil (LGPD — design, seção 6, item 9):**
 

@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Optional, List
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from app.models import ModalidadeEnum, TipoContratoEnum, PublicoAlvoEnum, StatusVagaEnum, NivelRequisitoEnum, StatusCandidaturaEnum
 
 # Empresa
@@ -169,3 +169,12 @@ class DashboardResumo(BaseModel):
     salario_medio_por_setor: List[DashboardSetor]
     vagas_em_atraso: List[DashboardVagaAtraso]
     clientes: DashboardClientes
+
+
+# Chat (POST /chat)
+class ChatPergunta(BaseModel):
+    mensagem: str = Field(min_length=1, max_length=1000)
+
+class ChatResposta(BaseModel):
+    resposta: str                      # texto em Markdown
+    vagas: List[VagaResponse] = []     # até 10 vagas para os cards clicáveis

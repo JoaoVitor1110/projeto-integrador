@@ -462,6 +462,14 @@ O assistente utiliza uma estrutura `if/elif/else` que analisa as palavras presen
 
 **Não há dependência de inteligência artificial generativa** (como GPT ou Gemini). O processamento ocorre integralmente no próprio sistema, sem custo adicional e sem envio de dados para serviços externos.
 
+Na versão 2, a lógica do assistente saiu da interface Streamlit e passou para o backend, no endpoint `POST /chat`
+(arquivo `backend/app/services/chat_service.py`). A interface só envia a mensagem e exibe a resposta e os cards de
+vagas. Isso traz duas vantagens: (1) a tela de chat do novo frontend React não precisará mudar quando o motor for
+trocado por um modelo de linguagem com LangChain (fase seguinte do projeto); e (2) o assistente consulta os dados pela
+mesma camada de serviços da API, aplicando as mesmas regras de permissão — por exemplo, um candidato que pergunta
+"quantos candidatos?" recebe a informação de que a consulta é restrita à equipe, e ao perguntar sobre candidaturas vê
+apenas as próprias. Na v1, o chat exibia nome e e-mail de candidatos a qualquer perfil.
+
 #### Botões de Atalho Rápido
 
 Na parte superior da tela do assistente, nove botões de atalho permitem consultas com um único clique:
@@ -544,6 +552,7 @@ A documentação interativa completa (Swagger UI) está disponível em:
 | POST | /candidaturas/ | Registra candidatura (candidato só para si) | Autenticado |
 | GET | /candidaturas/{id} | Detalhe de candidatura | Autenticado |
 | PUT | /candidaturas/{id}/status | Atualiza status da candidatura | Admin ou recrutador da vaga |
+| POST | /chat | Assistente por palavras-chave (v2) | Autenticado (respostas por perfil) |
 | GET | /dashboard/resumo | KPIs e agregados do dashboard (v2) | Admin/Recrutador (só as próprias vagas) |
 
 ---

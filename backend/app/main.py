@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.database import engine
 from app.migracoes import aplicar_migracoes, trava_de_inicializacao
-from app.routers import empresas, vagas, candidatos, candidaturas, dashboard
+from app.routers import empresas, vagas, candidatos, candidaturas, dashboard, chat
 from app.routers import auth as auth_router
 from app.seeds import rodar_seeds
 from app.services.erros import ErroDeNegocio, NaoAutenticado
@@ -64,6 +64,7 @@ app.include_router(vagas.router,          prefix="/vagas",        tags=["Vagas"]
 app.include_router(candidatos.router,     prefix="/candidatos",   tags=["Candidatos"])
 app.include_router(candidaturas.router,   prefix="/candidaturas", tags=["Candidaturas"])
 app.include_router(dashboard.router,      prefix="/dashboard",    tags=["Dashboard"])
+app.include_router(chat.router,           prefix="/chat",         tags=["Chat"])
 
 
 @app.get("/")
