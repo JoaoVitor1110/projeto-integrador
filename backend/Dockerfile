@@ -11,7 +11,7 @@ RUN mkdir -p /data
 
 ENV DATABASE_URL=sqlite:////data/agencia_empregos.db
 
-RUN alembic upgrade head || true
+# As migrações (alembic upgrade head) rodam no startup do app, não no build.
 
 EXPOSE 8000
 

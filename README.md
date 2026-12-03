@@ -151,7 +151,7 @@ export ADMIN_SENHA="SuaSenhaForte!"
 uvicorn app.main:app --reload --port 8000
 ```
 
-Na primeira execução o banco é criado e populado automaticamente.
+Na primeira execução o banco é criado (migrações Alembic) e populado automaticamente. Sem `DATABASE_URL`, usa SQLite.
 
 API disponível em `http://localhost:8000` · Docs: `http://localhost:8000/docs`
 
@@ -185,6 +185,7 @@ streamlit run streamlit_app.py
 | `EXTRA_ADMIN_SENHA` | Não | Senha do admin extra |
 | `EXTRA_ADMIN_NOME` | Não | Nome do admin extra (padrão: `Admin Extra`) |
 | `CORS_ORIGINS` | Não | Origens permitidas separadas por vírgula |
+| `DATABASE_URL` | Não | Banco de dados. Sem ela, usa SQLite (`sqlite:///./agencia_empregos.db`). Na Azure: `postgresql+psycopg2://usuario:senha@servidor.postgres.database.azure.com:5432/agencia?sslmode=require` (também aceita `postgres://...`) |
 
 > **Contas de demonstração (recrutadoras):** na primeira inicialização, 9 contas de recrutadora são criadas com senhas geradas aleatoriamente e impressas **uma única vez** no log do container. Para consultá-las: `docker logs <container> | grep "@agencia.com"`. Essas contas são apenas para demonstração — troque as senhas em produção real.
 
@@ -225,12 +226,16 @@ CANDIDATOS ──── CANDIDATURAS
 
 ### Auto-seed e migrações
 
-Na inicialização o backend executa em ordem:
+Na inicialização (evento *lifespan* do FastAPI, uma vez por processo) o backend executa em ordem, protegido por uma
+trava para que vários workers do Gunicorn não façam isso ao mesmo tempo:
 
-1. `_migrate()` — aplica colunas novas em tabelas existentes (idempotente via try/except)
+1. `alembic upgrade head` (`app/migracoes.py`) — cria ou atualiza o esquema. As migrações são idempotentes: funcionam
+   num banco vazio (SQLite ou PostgreSQL) e num banco SQLite que já existia na v1 (antes era `create_all()` + `_migrate()`).
 2. `_seed_admin()` — cria o admin via variáveis de ambiente (apenas se `usuarios` vazio)
 3. `_seed_usuarios_fixos()` — garante usuários fixos por email (idempotente a cada redeploy)
 4. `_seed_dados()` — popula dados iniciais se `empresas` estiver vazio
+
+Para migrar manualmente: `cd backend && python -m app.migracoes` (ou `alembic upgrade head`).
 
 ---
 

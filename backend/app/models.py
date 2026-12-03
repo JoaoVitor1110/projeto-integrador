@@ -1,6 +1,6 @@
 import enum
 from datetime import date
-from sqlalchemy import Column, Integer, String, Float, Boolean, Date, Enum, ForeignKey, Table, Text
+from sqlalchemy import Column, Integer, String, Float, Boolean, Date, Enum, ForeignKey, Table, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -18,6 +18,8 @@ class Usuario(Base):
     email = Column(String, unique=True, nullable=False, index=True)
     senha_hash = Column(String, nullable=False)
     perfil = Column(Enum(PerfilEnum), nullable=False, default=PerfilEnum.visualizador)
+    # cadastro de candidato vinculado a esta conta (só para quem se candidata)
+    candidato = relationship("Candidato", back_populates="usuario", uselist=False)
 
 class ModalidadeEnum(str, enum.Enum):
     presencial = "presencial"
@@ -115,6 +117,7 @@ class Vaga(Base):
 
 class Candidato(Base):
     __tablename__ = "candidatos"
+    __table_args__ = (UniqueConstraint("usuario_id", name="uq_candidatos_usuario_id"),)
     id = Column(Integer, primary_key=True, index=True)
     nome = Column(String, nullable=False)
     email = Column(String, unique=True, nullable=False)
@@ -122,7 +125,15 @@ class Candidato(Base):
     cidade = Column(String)
     estado = Column(String(2))
     data_nascimento = Column(Date)
+    # nome do arquivo/blob do currículo (ver app/storage.py)
     curriculo_path = Column(String, nullable=True)
+    # conta de login do candidato; nulo para candidatos cadastrados pelo admin
+    usuario_id = Column(
+        Integer,
+        ForeignKey("usuarios.id", name="fk_candidatos_usuario_id_usuarios", ondelete="SET NULL"),
+        nullable=True,
+    )
+    usuario = relationship("Usuario", back_populates="candidato")
     candidaturas = relationship("Candidatura", back_populates="candidato")
 
 class Candidatura(Base):

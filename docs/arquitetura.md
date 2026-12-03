@@ -23,15 +23,22 @@ Hostinger VPS / EasyPanel
 
 ### Ponto de entrada — `main.py`
 
-Executa na ordem ao iniciar o container:
+Na v2 nada roda na importação do módulo. No evento *lifespan* do FastAPI (uma vez por processo, antes de aceitar
+requisições), `inicializar_banco()` executa, dentro de uma trava (`app/migracoes.py::trava_de_inicializacao`):
 
-1. `Base.metadata.create_all()` — cria tabelas ainda não existentes
-2. `_migrate()` — aplica colunas novas em tabelas existentes (idempotente via try/except no SQLite)
-3. `_seed_admin()` — cria o admin via variáveis de ambiente se `usuarios` estiver vazio
-4. `_seed_usuarios_fixos()` — garante usuários fixos por email a cada redeploy (idempotente)
-5. `_seed_dados()` — popula dados reais se `empresas` estiver vazio
-6. Registra middlewares (CORS com métodos GET/POST/PUT/PATCH/DELETE/OPTIONS)
-7. Inclui os routers
+1. `aplicar_migracoes()` — `alembic upgrade head` (substitui o antigo `create_all()` + `_migrate()` da v1)
+2. `rodar_seeds()` (`app/seeds.py`): `_seed_admin()`, `_seed_usuarios_fixos()`, `_seed_dados()` — idempotentes
+
+Depois registra os middlewares (CORS com métodos GET/POST/PUT/PATCH/DELETE/OPTIONS) e inclui os routers.
+
+A trava evita que os workers do Gunicorn migrem/semeiem ao mesmo tempo: no PostgreSQL usa `pg_advisory_lock`; no
+SQLite, `flock` num arquivo `<banco>.lock` (no Windows, onde não existe `flock`, roda sem trava — dev usa um processo só).
+
+### Banco de dados — `database.py`
+
+- `DATABASE_URL` definida → usa esse banco (PostgreSQL em produção). `postgres://` e `postgresql://` são convertidos
+  para `postgresql+psycopg2://`. No Postgres o engine usa `pool_pre_ping` (a Azure fecha conexões ociosas).
+- Sem `DATABASE_URL` → SQLite em `./agencia_empregos.db` (desenvolvimento, v1 na Hostinger e testes).
 
 ### Routers
 
@@ -174,11 +181,25 @@ Executa apenas quando `empresas` está vazia. Insere:
 
 Roda a cada inicialização. Cria usuários por email se não existirem. Útil para garantir contas de desenvolvimento ou administradores conhecidos mesmo após redeploy.
 
-### Migrações (`_migrate()`)
+### Migrações (Alembic)
 
-Executa DDL via `ALTER TABLE ... ADD COLUMN` envolto em try/except. SQLite ignora o erro se a coluna já existir, tornando a operação idempotente.
+O esquema é definido **só pelas migrações** em `backend/alembic/versions/` (o `_migrate()` com `ALTER TABLE` em
+try/except da v1 foi removido). Cadeia atual:
 
----
+| Revisão | O que faz |
+|---|---|
+| `5f222dc0b381`, `063891927353` | históricas (vazias — na v1 o esquema vinha do `create_all()`) |
+| `a1b2c3d4e5f6`, `b2c3d4e5f6a7` | colunas de datas/quantidade e `descricao` em `vagas` (agora só adicionam o que falta) |
+| `c7e1a2b3d4f5` | **baseline da v1**: cria as tabelas que faltarem; em bancos antigos adiciona `curriculo_path` e `recrutador_id` |
+| `d8f2b3c4e5a6` | `candidatos.usuario_id` (FK única → `usuarios`) e vínculo automático pelos e-mails iguais |
+| `e9a3c4d5f6b7` | `CREATE EXTENSION IF NOT EXISTS vector` só no PostgreSQL (se o servidor não permitir, vira aviso no log) |
+
+Todas inspecionam o banco antes de criar, por isso o mesmo `upgrade head` serve para um banco vazio e para o SQLite
+herdado da v1 (com ou sem tabela `alembic_version`). Os testes em `backend/tests/test_migracoes.py` conferem que, nos
+dois casos, o banco final fica igual aos models.
+
+Nova migração: altere `models.py` e rode `cd backend && alembic revision --autogenerate -m "descricao"`; revise o
+arquivo gerado (no SQLite o modo *batch* é usado automaticamente).
 
 ## Segurança
 
