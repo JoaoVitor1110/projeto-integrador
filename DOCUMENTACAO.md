@@ -430,6 +430,11 @@ Exibe indicadores visuais com:
 - Percentuais de status das vagas (abertas vs. encerradas vs. PcD);
 - Alerta de vagas abertas há mais de 60 dias (até 10 itens, com escala de cores: amarelo ≥60d, laranja ≥90d, vermelho ≥120d).
 
+Na versão 2, esses números passaram a ser calculados pelo backend no endpoint `GET /dashboard/resumo` (antes o
+Streamlit baixava todas as vagas e candidaturas e somava no navegador). O endpoint aplica os mesmos filtros
+(recrutador, status, modalidade e empresa) e a mesma regra de perfil: o recrutador vê apenas as vagas sob sua
+responsabilidade, e o candidato não tem acesso ao dashboard.
+
 #### Cadastrar / Editar Vaga (Admin/Recrutador)
 Formulário com campos: título, local, descrição (texto livre sobre a vaga), salário, quantidade de vagas, empresa, modalidade, tipo de contrato, público-alvo, horário e indicador PcD.
 
@@ -539,6 +544,7 @@ A documentação interativa completa (Swagger UI) está disponível em:
 | POST | /candidaturas/ | Registra candidatura (candidato só para si) | Autenticado |
 | GET | /candidaturas/{id} | Detalhe de candidatura | Autenticado |
 | PUT | /candidaturas/{id}/status | Atualiza status da candidatura | Admin ou recrutador da vaga |
+| GET | /dashboard/resumo | KPIs e agregados do dashboard (v2) | Admin/Recrutador (só as próprias vagas) |
 
 ---
 

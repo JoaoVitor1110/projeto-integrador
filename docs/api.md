@@ -308,6 +308,48 @@ Atualiza o status. **Valores:** `pendente` · `em_analise` · `aprovado` · `rep
 
 ---
 
+## Dashboard
+
+### `GET /dashboard/resumo` 🔒 (admin ou recrutador)
+Agregados do dashboard, calculados no backend (na v1 o Streamlit calculava no navegador). Visualizador → 403.
+
+| Parâmetro | Tipo | Observação |
+|---|---|---|
+| `recrutador_id` | int | Admin: filtra por recrutador. Recrutador: sempre as **próprias** vagas (pedir outro id → 403) |
+| `status` | string | `aberta`, `encerrada` |
+| `modalidade` | string | `presencial`, `remoto`, `hibrido` |
+| `empresa_id` | int | ID da empresa |
+
+**Resposta 200 (resumida):**
+```json
+{
+  "filtros": { "recrutador_id": null, "status": null, "modalidade": null, "empresa_id": null },
+  "kpis": {
+    "total_vagas": 30, "vagas_abertas": 29, "vagas_encerradas": 1, "posicoes_disponiveis": 65,
+    "vagas_pcd": 0, "sem_recrutador": 0, "abertas_mais_30_dias": 29
+  },
+  "candidaturas": { "total": 90, "pendente": 20, "em_analise": 25, "aprovado": 22, "reprovado": 23 },
+  "por_recrutador": [ { "recrutador_id": 3, "nome": "Sara", "quantidade": 6 } ],
+  "por_modalidade": [ { "chave": "presencial", "quantidade": 17 } ],
+  "por_contrato": [ { "chave": "CLT", "quantidade": 30 } ],
+  "por_empresa": [ { "empresa_id": 1, "nome": "Ambev", "quantidade": 2 } ],
+  "salario_medio_por_setor": [ { "setor": "Fintech", "media": 9876.5, "quantidade": 2 } ],
+  "vagas_em_atraso": [
+    { "id": 1, "titulo": "Analista de RH", "empresa": "Ambev", "modalidade": "presencial",
+      "dias_aberta": 240, "recrutador": "Juliana" }
+  ],
+  "clientes": { "ativos": 15, "mais_vagas": { "nome": "Ambev", "quantidade": 2 }, "sem_retorno": 0 }
+}
+```
+
+- `por_*` vêm ordenados do maior para o menor; `por_empresa` traz as 8 primeiras; `vagas_em_atraso`, as 15 vagas
+  abertas há mais tempo (`dias_aberta` contado a partir de `data_abertura`). Alerta visual da v1: ≥ 30 dias.
+- `candidaturas` conta as candidaturas das vagas do recorte filtrado.
+- `clientes`: empresas com vagas abertas (`ativos`), a com mais vagas abertas e quantas têm vaga aberta sem recrutador.
+- As chaves de modalidade/contrato são os valores dos enums; os rótulos ("Presencial", "Estágio"...) ficam no frontend.
+
+---
+
 ## Enums
 
 | Enum | Valores |

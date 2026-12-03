@@ -97,3 +97,75 @@ class CandidaturaResponse(CandidaturaCreate):
     id: int
     candidato: CandidatoResponse
     vaga: VagaResponse
+
+
+# Dashboard (GET /dashboard/resumo)
+class DashboardFiltros(BaseModel):
+    recrutador_id: Optional[int] = None
+    status: Optional[StatusVagaEnum] = None
+    modalidade: Optional[ModalidadeEnum] = None
+    empresa_id: Optional[int] = None
+
+class DashboardKpis(BaseModel):
+    total_vagas: int
+    vagas_abertas: int
+    vagas_encerradas: int
+    posicoes_disponiveis: int
+    vagas_pcd: int
+    sem_recrutador: int
+    abertas_mais_30_dias: int
+
+class DashboardCandidaturas(BaseModel):
+    total: int
+    pendente: int
+    em_analise: int
+    aprovado: int
+    reprovado: int
+
+class DashboardContagem(BaseModel):
+    chave: str
+    quantidade: int
+
+class DashboardRecrutador(BaseModel):
+    recrutador_id: Optional[int] = None
+    nome: str
+    quantidade: int
+
+class DashboardEmpresa(BaseModel):
+    empresa_id: int
+    nome: str
+    quantidade: int
+
+class DashboardSetor(BaseModel):
+    setor: str
+    media: float
+    quantidade: int
+
+class DashboardVagaAtraso(BaseModel):
+    id: int
+    titulo: str
+    empresa: str
+    modalidade: str
+    dias_aberta: int
+    recrutador: Optional[str] = None
+
+class DashboardMaisVagas(BaseModel):
+    nome: str
+    quantidade: int
+
+class DashboardClientes(BaseModel):
+    ativos: int
+    mais_vagas: Optional[DashboardMaisVagas] = None
+    sem_retorno: int
+
+class DashboardResumo(BaseModel):
+    filtros: DashboardFiltros
+    kpis: DashboardKpis
+    candidaturas: DashboardCandidaturas
+    por_recrutador: List[DashboardRecrutador]
+    por_modalidade: List[DashboardContagem]
+    por_contrato: List[DashboardContagem]
+    por_empresa: List[DashboardEmpresa]
+    salario_medio_por_setor: List[DashboardSetor]
+    vagas_em_atraso: List[DashboardVagaAtraso]
+    clientes: DashboardClientes

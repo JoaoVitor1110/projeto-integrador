@@ -72,6 +72,7 @@ def _ids(resp):
     ("get", "/candidatos/"), ("get", "/candidatos/1"), ("get", "/candidatos/me"), ("put", "/candidatos/me"),
     ("post", "/candidatos/"), ("put", "/candidatos/1"), ("get", "/candidatos/1/curriculo"),
     ("get", "/candidaturas/"), ("post", "/candidaturas/"), ("get", "/auth/recrutadores"),
+    ("get", "/dashboard/resumo"),
 ])
 def test_todo_endpoint_exige_login(metodo, rota):
     assert getattr(client, metodo)(rota).status_code == 401

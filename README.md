@@ -269,6 +269,7 @@ Para migrar manualmente: `cd backend && python -m app.migracoes` (ou `alembic up
 | GET | `/candidatos/{id}/curriculo` | Download do currículo | Admin, dono ou recrutador da vaga |
 | GET/POST | `/candidaturas/` | Listar (filtrado por perfil) / criar candidaturas | Sim |
 | PUT | `/candidaturas/{id}/status` | Atualizar status | Admin ou recrutador da vaga |
+| GET | `/dashboard/resumo` | KPIs e agregados do dashboard (filtros: `recrutador_id`, `status`, `modalidade`, `empresa_id`) | Admin / Recrutador (só as dele) |
 
 **Permissões (v2, LGPD):** o candidato vê só os próprios dados; o recrutador vê candidatos e candidaturas das vagas
 dele; o admin vê tudo. Detalhes e mudanças de contrato em [`docs/api.md`](docs/api.md).

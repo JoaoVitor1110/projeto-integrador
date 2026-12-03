@@ -49,6 +49,7 @@ SQLite, `flock` num arquivo `<banco>.lock` (no Windows, onde não existe `flock`
 | `routers/empresas.py` | `/empresas` | CRUD de empresas |
 | `routers/candidatos.py` | `/candidatos` | CRUD de candidatos, `/candidatos/me`, upload/download de currículo |
 | `routers/candidaturas.py` | `/candidaturas` | CRUD de candidaturas, atualização de status |
+| `routers/dashboard.py` | `/dashboard` | `GET /dashboard/resumo` (KPIs e agregados, por perfil) |
 
 Os routers só leem a requisição, pegam o usuário logado (`Depends(get_usuario_atual)`) e chamam um serviço.
 
@@ -68,6 +69,7 @@ código, nunca a LLM.
 | `services/vagas_service.py` | filtros, CRUD, atribuição de recrutador, benefícios/requisitos |
 | `services/candidatos_service.py` | cadastro, "meu cadastro", currículo (usa `app/storage.py`) |
 | `services/candidaturas_service.py` | inscrição e status |
+| `services/dashboard_service.py` | agregados do `GET /dashboard/resumo` (antes calculados no Streamlit) |
 
 **Regras de perfil (LGPD — design, seção 6, item 9):**
 
