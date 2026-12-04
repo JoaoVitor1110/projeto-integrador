@@ -1,84 +1,88 @@
 # Agência de Empregos
 
-> Sistema web completo para gestão de vagas de emprego
+> Sistema web para gestão de vagas, empresas, candidatos e candidaturas — Projeto Integrador UC6 (SENAC Lapa Tito)
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://projeto-integrador-senac.streamlit.app)
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?logo=fastapi&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-3.x-003B57?logo=sqlite&logoColor=white)
-![EasyPanel](https://img.shields.io/badge/EasyPanel-Hostinger-6C47FF?logo=docker&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Azure](https://img.shields.io/badge/Microsoft_Azure-0078D4?logo=microsoftazure&logoColor=white)
 
 ---
 
-## Acesso
+## Status do projeto
 
-**[https://projeto-integrador-senac.streamlit.app](https://projeto-integrador-senac.streamlit.app)**
+| Versão | Situação | Onde roda |
+|---|---|---|
+| **v2** (esta) | Backend pronto e testado (86 testes); frontend React em construção; implantação na Azure em andamento | Azure (Static Web Apps, App Service, PostgreSQL, Blob Storage) |
+| **v1** (legado, commit `7f2f53d`) | No ar até a v2 ficar pronta | Streamlit Cloud + Hostinger/EasyPanel |
 
-Sem instalação, basta abrir no navegador.
+**v1 no ar:** [projeto-integrador-senac.streamlit.app](https://projeto-integrador-senac.streamlit.app) ·
+API v1: [api.alvesmotionlab.com.br/docs](https://api.alvesmotionlab.com.br/docs)
 
-**API (docs interativos):** [https://api.alvesmotionlab.com.br/docs](https://api.alvesmotionlab.com.br/docs)
+> Os links da v2 na Azure entram aqui assim que os serviços forem criados (ver [`docs/azure-passo-a-passo.md`](docs/azure-passo-a-passo.md)).
 
 ---
 
 ## Sobre o Projeto
 
-A **Agência de Empregos** é uma plataforma web que conecta empresas recrutadoras e candidatos. O sistema permite publicar e gerenciar vagas com benefícios e requisitos, atribuir vagas a recrutadoras, acompanhar candidaturas com atualização de status, fazer upload de currículos e contar com um **assistente por palavras-chave** para consultas em linguagem natural.
+A **Agência de Empregos** conecta empresas, recrutadoras e candidatos. O sistema permite publicar e gerenciar vagas
+com benefícios e requisitos, atribuir vagas a recrutadoras, acompanhar candidaturas, enviar currículos, consultar um
+**dashboard** e conversar com um **assistente** que responde perguntas sobre os dados.
 
-Desenvolvido como **Projeto Integrador da UC6** do Curso Técnico em Inteligência Artificial do SENAC Lapa Tito, integrando backend REST com FastAPI, banco de dados SQLite, interface web com Streamlit e implantado em infraestrutura real na Hostinger via EasyPanel.
+Desenvolvido como **Projeto Integrador da UC6** do Curso Técnico em Inteligência Artificial do SENAC Lapa Tito.
+A **v2** migra o sistema para a **Microsoft Azure**, reorganiza o backend em camadas, corrige as permissões de acesso a
+dados pessoais (LGPD) e troca o frontend Streamlit por **React**. A fase seguinte traz um chatbot com IA
+(**Azure OpenAI + RAG + LangChain**) e um dashboard com visões de diretoria e operacional.
 
 ---
 
 ## Funcionalidades
 
-| Perfil | Funcionalidades |
+| Perfil | O que pode fazer |
 |---|---|
-| **Admin** | Gerencia usuários, empresas, candidatos e vagas. Atribui e reatribui vagas a recrutadoras. Acessa dashboard completo com filtros e assistente. Baixa currículos de candidatos. |
-| **Recrutador** | Cadastra e edita vagas (com benefícios e requisitos), acompanha candidaturas, vê candidatos inscritos por vaga, baixa currículos, acessa dashboard com visão das suas vagas. |
-| **Candidato** | Visualiza vagas com filtros, se candidata, acompanha status das candidaturas, edita dados de contato e envia currículo (PDF ou DOCX). |
+| **Admin** | Gerencia usuários, empresas, candidatos e vagas; atribui vagas a recrutadoras; vê o dashboard completo; baixa qualquer currículo. |
+| **Recrutador** | Cadastra e edita vagas (benefícios e requisitos); vê candidatos e candidaturas **das vagas dele**; atualiza status; baixa currículos dos inscritos nas vagas dele; dashboard das suas vagas. |
+| **Candidato** (perfil `visualizador`) | Vê vagas com filtros; se candidata; acompanha **as próprias** candidaturas; edita o próprio cadastro e envia currículo (PDF/DOCX, até 10 MB). |
 
-### Destaques
+### Destaques da v2
 
-- Autenticação com JWT (login seguro por token)
-- **Recrutadora responsável por vaga** — atribuição e reatribuição via botão no detalhe da vaga
-- **Benefícios e requisitos por vaga** — cadastro inline no formulário (obrigatórios e desejáveis)
-- **Upload de currículo** (PDF ou DOCX) por candidato — download disponível para recrutadoras e admins
-- **Dashboard completo** com filtros (recrutador, status, modalidade, empresa), KPIs de vagas e candidaturas, barras por modalidade/contrato/empresa/setor, métricas de clientes e tabela de vagas em atraso
-- Tabela de vagas abertas há mais tempo com destaque visual para +30 dias
-- **Tela de Empresas** com métricas de clientes: ativos, empresa com mais vagas, clientes sem recrutador, tabela de gestão
-- Filtro de vagas PcD
-- **Assistente por palavras-chave** com 9 botões de atalho rápido e cards clicáveis de vagas
-- Recrutadoras visualizam candidatos inscritos com dados de contato e atualizam status de candidatura
-- **Auto-seed completo** na inicialização: 9 recrutadoras, 15 empresas, 15 vagas, 12 benefícios, 20 candidatos fictícios com candidaturas
-- **Usuários fixos garantidos** a cada redeploy (seed idempotente por email)
-- Auto-cadastro de candidatos com criação automática de perfil ao registrar
-- Proteções de integridade (admin não pode se excluir; último admin protegido)
-- **Exclusão em cascata de empresas** — remove vagas, candidaturas e relacionamentos automaticamente
-- Credenciais exclusivamente por variáveis de ambiente, CORS restrito, endpoints autenticados
-- Migrações automáticas de schema na inicialização (sem perda de dados)
+- **Permissões corrigidas (LGPD):** todo endpoint exige login; cada perfil só enxerga o que pode; o candidato é ligado à
+  conta pelo banco (`candidatos.usuario_id`), não mais por e-mail no navegador.
+- **Camada de serviços** (`backend/app/services/`): regras de negócio e permissões num só lugar, reaproveitadas pela API,
+  pelo dashboard e pelo chat.
+- **PostgreSQL + Alembic:** migrações versionadas que rodam sozinhas na subida, num banco novo ou no SQLite herdado da v1.
+- **Currículos no Azure Blob Storage** (ou disco local, sem configuração).
+- **`POST /chat`** e **`GET /dashboard/resumo`**: o assistente e os números do dashboard saíram da tela e foram para o backend.
+- Correções: `PUT /vagas` não apaga mais o recrutador; excluir vaga/candidato com candidaturas não dá mais erro 500.
 
 ---
 
 ## Arquitetura
 
 ```
-┌─────────────────────────────────────┐
-│        Usuário (Navegador)          │
-└──────────────┬──────────────────────┘
-               │ HTTPS
-┌──────────────▼──────────────────────┐
-│         Streamlit Cloud             │
-│  projeto-integrador-senac.app       │
-│  streamlit_app.py                   │
-└──────────────┬──────────────────────┘
-               │ HTTPS (Cloudflare)
-┌──────────────▼──────────────────────┐
-│    Hostinger VPS · EasyPanel        │
-│    Docker container                 │
-│    FastAPI + Uvicorn  :8000         │
-│    SQLite → /app/agencia_empregos.db│
-│    Currículos → /app/uploads/       │
-└─────────────────────────────────────┘
+                       GitHub (branch main)
+           push ─────────────┬───────────────────────┐
+                             │ GitHub Actions        │ GitHub Actions
+                             ▼                       ▼
+  Navegador ──HTTPS──► Azure Static Web Apps   Azure App Service (Linux, Python 3.11)
+                       (React + Vite)          FastAPI · Gunicorn + Uvicorn
+                              │                       │
+                              └── REST + token JWT ──►├──► Azure Database for PostgreSQL
+                                                      │    (Flexible Server + pgvector)
+                                                      ├──► Azure Blob Storage (currículos)
+                                                      └──► Azure OpenAI (fase do chatbot)
 ```
+
+Dentro do backend, cada pedido segue sempre o mesmo caminho:
+
+```
+routers/ (recebe o HTTP) → auth.py (quem é?) → services/ (regras + permissoes.py) → models.py → PostgreSQL
+                                                                     └──────────→ storage.py → Blob Storage
+```
+
+Detalhes em [`docs/arquitetura.md`](docs/arquitetura.md). Explicação para leigos em
+[`docs/Agencia_Empregos_v2_Guia_Leigo.docx`](docs/Agencia_Empregos_v2_Guia_Leigo.docx).
 
 ---
 
@@ -86,16 +90,14 @@ Desenvolvido como **Projeto Integrador da UC6** do Curso Técnico em Inteligênc
 
 | Camada | Tecnologia | Função |
 |---|---|---|
-| **Backend** | FastAPI + Uvicorn (Gunicorn em produção) | API REST com camada de serviços |
-| **Arquivos** | Azure Blob Storage (v2) / disco local | Currículos |
-| **Banco de dados** | PostgreSQL (Azure, v2) / SQLite (dev e v1) + SQLAlchemy + Alembic | Persistência ORM e migrações |
-| **Autenticação** | JWT (python-jose) + bcrypt | Login seguro |
-| **Frontend** | Streamlit | Interface web |
-| **Assistente** | Lógica Python (palavras-chave) | Consultas em linguagem natural sem IA externa |
-| **Servidor** | Hostinger VPS + EasyPanel | Hospedagem do backend em Docker |
-| **HTTPS** | Cloudflare DNS + Proxy | Exposição segura da API |
-| **Deploy frontend** | Streamlit Cloud | Hospedagem do frontend |
-| **Versionamento** | Git + GitHub | Controle de código |
+| **Frontend** | React 19 + Vite, Tailwind CSS, shadcn/ui, Cult UI, Motion | Interface com animações e transições |
+| **Backend** | FastAPI + Gunicorn/Uvicorn | API REST com camada de serviços |
+| **Banco de dados** | PostgreSQL 16 (Azure) / SQLite (dev) + SQLAlchemy + Alembic | Dados e migrações |
+| **Arquivos** | Azure Blob Storage / disco local | Currículos |
+| **Autenticação** | JWT (python-jose) + bcrypt | Login e perfis |
+| **IA (próxima fase)** | Azure OpenAI (`gpt-4o-mini`, `text-embedding-3-small`) + pgvector + LangChain | Chatbot com RAG |
+| **Hospedagem** | Azure Static Web Apps + Azure App Service | Frontend e backend |
+| **Versionamento / CI** | Git + GitHub + GitHub Actions | Código e deploy automático |
 
 ---
 
@@ -103,30 +105,33 @@ Desenvolvido como **Projeto Integrador da UC6** do Curso Técnico em Inteligênc
 
 ```
 projeto-integrador/
-├── streamlit_app.py              # Interface web (frontend)
-├── requirements.txt              # Dependências do frontend
-├── DOCUMENTACAO.md               # Documentação completa do projeto
-├── .streamlit/
-│   └── secrets.toml              # API_URL (não versionado)
-└── backend/
-    ├── app/
-    │   ├── main.py               # Ponto de entrada; seed e migrações na inicialização
-    │   ├── database.py           # Configuração do banco SQLite + SQLAlchemy
-    │   ├── models.py             # Modelos ORM (Vaga, Empresa, Candidato, ...)
-    │   ├── schemas.py            # Schemas Pydantic (request/response)
-    │   ├── auth.py               # JWT + bcrypt + dependências de perfil
-    │   ├── migracoes.py          # alembic upgrade head no startup (com trava)
-    │   ├── seeds.py              # dados iniciais idempotentes
-    │   ├── storage.py            # currículos: Azure Blob ou disco local
-    │   ├── services/             # regras de negócio + permissões por perfil (LGPD)
-    │   └── routers/              # camada HTTP fina, chama os serviços
-    │       ├── auth.py           # Login, registro, usuários, recrutadores
-    │       ├── vagas.py          # CRUD vagas + atribuição de recrutador
-    │       ├── empresas.py       # CRUD empresas (com cascade delete)
-    │       ├── candidatos.py     # CRUD candidatos + upload/download de currículo
-    │       └── candidaturas.py   # CRUD candidaturas + atualização de status
-    ├── Dockerfile
-    └── requirements.txt          # Dependências do backend
+├── CLAUDE.md                     # Instruções do projeto (fluxo de trabalho, regras)
+├── README.md
+├── DOCUMENTACAO.md               # Documento acadêmico (ABNT)
+├── docs/
+│   ├── arquitetura.md            # Arquitetura técnica
+│   ├── api.md                    # Todos os endpoints e mudanças de contrato
+│   ├── azure-passo-a-passo.md    # Guia para leigo de cada serviço Azure
+│   ├── Agencia_Empregos_v2_Guia_Leigo.docx  # Sistema e arquitetura explicados para leigos
+│   └── superpowers/              # Design, planos e handoffs da v2
+├── backend/
+│   ├── app/
+│   │   ├── main.py               # Liga a API, CORS, migrações + seeds na subida, routers
+│   │   ├── database.py           # Conexão (PostgreSQL via DATABASE_URL ou SQLite)
+│   │   ├── models.py             # Tabelas (SQLAlchemy)
+│   │   ├── schemas.py            # Formatos de entrada e saída (Pydantic)
+│   │   ├── auth.py               # JWT, senha, usuário atual
+│   │   ├── migracoes.py          # alembic upgrade head com trava entre workers
+│   │   ├── seeds.py              # Dados iniciais idempotentes
+│   │   ├── storage.py            # Currículos: Azure Blob ou disco local
+│   │   ├── routers/              # auth, vagas, empresas, candidatos, candidaturas, dashboard, chat
+│   │   └── services/             # *_service.py + permissoes.py (regras por perfil) + erros.py
+│   ├── alembic/versions/         # Histórico de mudanças do banco
+│   ├── tests/                    # 86 testes (pytest)
+│   ├── gunicorn.conf.py          # Configuração de produção
+│   └── requirements.txt
+├── frontend/                     # React + Vite (em construção)
+└── streamlit_app.py              # Frontend da v1 (referência até o React ficar pronto)
 ```
 
 ---
@@ -134,63 +139,71 @@ projeto-integrador/
 ## Como Rodar Localmente
 
 ### Pré-requisitos
-- Python 3.11+
-- Git
+- Python 3.11+, Node.js 20+, Git
 
 ### Backend
 
 ```bash
 git clone https://github.com/joaovitor1110/projeto-integrador.git
 cd projeto-integrador/backend
-
 python3 -m venv venv
-source venv/bin/activate   # Linux/Mac
-venv\Scripts\activate      # Windows
-
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-
 export SECRET_KEY="gere-uma-chave-segura-aqui"
 export ADMIN_EMAIL="admin@exemplo.com"
 export ADMIN_SENHA="SuaSenhaForte!"
-
 uvicorn app.main:app --reload --port 8000
 ```
 
-Para usar PostgreSQL localmente, defina `DATABASE_URL` (ex.: `postgresql+psycopg2://postgres:postgres@localhost/agencia`)
-antes de subir. Testes: `cd backend && SECRET_KEY=teste python -m pytest -q` (opcional:
-`TEST_POSTGRES_URL=...` para rodar também o teste de migração no PostgreSQL).
+Sem `DATABASE_URL`, usa SQLite e cria/popula o banco na primeira execução. API em `http://localhost:8000`, documentação
+interativa em `http://localhost:8000/docs`.
 
-**Produção (Azure App Service) — Startup Command:**
-
-```
-gunicorn -w 2 -k uvicorn.workers.UvicornWorker app.main:app --bind 0.0.0.0:8000
-```
-
-(`backend/gunicorn.conf.py` é lido automaticamente e define `timeout = 120` e os logs no Log stream.)
-
-Na primeira execução o banco é criado (migrações Alembic) e populado automaticamente. Sem `DATABASE_URL`, usa SQLite.
-
-API disponível em `http://localhost:8000` · Docs: `http://localhost:8000/docs`
-
-### Frontend
+**Testes:**
 
 ```bash
-cd projeto-integrador
+cd backend && SECRET_KEY=teste python -m pytest -q
+```
+
+(Opcional: `TEST_POSTGRES_URL=postgresql+psycopg2://...` roda também o teste de migração no PostgreSQL.)
+
+### Frontend (React)
+
+```bash
+cd frontend
+npm install
+echo "VITE_API_URL=http://localhost:8000" > .env
+npm run dev
+```
+
+### Frontend da v1 (Streamlit, legado)
+
+```bash
 pip install -r requirements.txt
-
-mkdir -p .streamlit
-cat > .streamlit/secrets.toml <<EOF
-API_URL = "http://localhost:8000"
-EOF
-
+mkdir -p .streamlit && echo 'API_URL = "http://localhost:8000"' > .streamlit/secrets.toml
 streamlit run streamlit_app.py
 ```
 
 ---
 
+## Implantação na Azure
+
+Passo a passo completo para leigo: [`docs/azure-passo-a-passo.md`](docs/azure-passo-a-passo.md).
+
+**App Service — Startup Command:**
+
+```
+gunicorn -w 2 -k uvicorn.workers.UvicornWorker app.main:app --bind 0.0.0.0:8000
+```
+
+`backend/gunicorn.conf.py` é lido automaticamente (timeout de 120 s, logs no Log stream). As migrações rodam sozinhas na
+subida; não é preciso rodar `alembic` à mão. No PostgreSQL, libere a extensão `VECTOR` em
+*Server parameters → azure.extensions*.
+
+---
+
 ## Variáveis de Ambiente
 
-### Backend (EasyPanel / container)
+### Backend (App Service → Configuration)
 
 | Variável | Obrigatória | Descrição |
 |---|---|---|
@@ -206,14 +219,20 @@ streamlit run streamlit_app.py
 | `AZURE_STORAGE_CONTAINER` | Não | Container dos currículos (padrão `curriculos`, privado) |
 | `UPLOAD_DIR` | Não | Pasta dos currículos no modo disco local (padrão `backend/uploads/curriculos`) |
 | `DATABASE_URL` | Não | Banco de dados. Sem ela, usa SQLite (`sqlite:///./agencia_empregos.db`). Na Azure: `postgresql+psycopg2://usuario:senha@servidor.postgres.database.azure.com:5432/agencia?sslmode=require` (também aceita `postgres://...`) |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | Na Azure | `true` — faz o App Service instalar o `requirements.txt` no deploy |
+| `GUNICORN_TIMEOUT` | Não | Timeout dos workers em segundos (padrão 120) |
 
-> **Contas de demonstração (recrutadoras):** na primeira inicialização, 9 contas de recrutadora são criadas com senhas geradas aleatoriamente e impressas **uma única vez** no log do container. Para consultá-las: `docker logs <container> | grep "@agencia.com"`. Essas contas são apenas para demonstração — troque as senhas em produção real.
+> **Senha do PostgreSQL com caracteres especiais** (`@ : / # ? %`) precisa ir codificada na `DATABASE_URL`
+> (ex.: `@` vira `%40`).
 
-### Frontend (Streamlit Cloud secrets)
+> **Contas de demonstração (recrutadoras):** na primeira inicialização, 9 contas de recrutadora são criadas com senhas
+> aleatórias impressas **uma única vez** no log (Log stream na Azure). São só para demonstração.
+
+### Frontend (Static Web Apps / GitHub Actions)
 
 | Variável | Descrição |
 |---|---|
-| `API_URL` | URL base do backend (ex: `https://api.alvesmotionlab.com.br`) |
+| `VITE_API_URL` | URL do backend no App Service (ex.: `https://<seu-app>.azurewebsites.net`) |
 
 ---
 
@@ -229,7 +248,7 @@ EMPRESAS ──── 1:N ───► VAGAS ────┘
                          │ N:N ──► REQUISITOS
                          │ 1:N
 CANDIDATOS ──── CANDIDATURAS
-(curriculo_path)
+(curriculo_path, usuario_id → USUARIOS)
 ```
 
 ### Tabelas principais
@@ -239,7 +258,7 @@ CANDIDATOS ──── CANDIDATURAS
 | `usuarios` | Contas de acesso (admin, recrutador, visualizador) |
 | `empresas` | Empresas cadastradas no sistema |
 | `vagas` | Oportunidades de emprego (inclui `recrutador_id` FK) |
-| `candidatos` | Perfis de candidatos (inclui `curriculo_path`) |
+| `candidatos` | Perfis de candidatos (inclui `curriculo_path` e `usuario_id`, que liga o candidato à conta de login) |
 | `candidaturas` | Inscrições de candidatos em vagas |
 | `beneficios` | Benefícios vinculados às vagas (N:N via `vaga_beneficio`) |
 | `requisitos` | Requisitos obrigatórios e desejáveis (N:N via `vaga_requisito`) |
@@ -326,40 +345,11 @@ Os resultados de vagas aparecem como **cards clicáveis** com botão "Ver vaga" 
 
 ---
 
-## Infraestrutura de Produção
+## Versão 1 (legado)
 
-```
-GitHub (branch main)
-    │
-    ├── Streamlit Cloud → redeploy automático do frontend a cada push
-    └── EasyPanel (Hostinger VPS) → Docker container com FastAPI
-                                    SQLite em /app/agencia_empregos.db
-                                    Currículos em /app/uploads/curriculos/
-```
-
-**Domínio da API:** `https://api.alvesmotionlab.com.br`
-
-### v2 — Azure (em implantação)
-
-Backend no **Azure App Service** (Gunicorn + Uvicorn), banco **Azure Database for PostgreSQL** (com `pgvector`
-preparado para a fase do chatbot) e currículos no **Azure Blob Storage**. Passo a passo para leigo em
-[`docs/azure-passo-a-passo.md`](docs/azure-passo-a-passo.md); detalhes técnicos em
-[`docs/arquitetura.md`](docs/arquitetura.md#deploy).
-
-### Comandos úteis no EasyPanel (terminal do container)
-
-```bash
-# Ver contagens de cada tabela
-/opt/venv/bin/python3 -c "
-import sqlite3; conn = sqlite3.connect('/app/agencia_empregos.db')
-for t in ['usuarios','empresas','vagas','candidatos','candidaturas','beneficios','requisitos']:
-    print(t, conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0])
-"
-
-# Resetar banco (força novo seed no próximo start)
-rm /app/agencia_empregos.db
-# reinicie o container no EasyPanel
-```
+A v1 (commit `7f2f53d`) usava Streamlit no Streamlit Cloud e o backend com SQLite num container Docker na Hostinger
+(EasyPanel), com domínio `api.alvesmotionlab.com.br`. Ela continua no ar até a v2 ficar pronta. Atenção: push na `main`
+também redeploya a v1.
 
 ---
 
