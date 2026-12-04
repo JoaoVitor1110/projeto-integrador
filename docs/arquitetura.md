@@ -2,20 +2,29 @@
 
 ## Visão Geral
 
+### v2 — Microsoft Azure
+
 ```
-Navegador
-    │
-    ▼ HTTPS
-Streamlit Cloud  ──────────────►  Google Gemini API
-(streamlit_app.py)                (IA conversacional)
-    │
-    ▼ HTTPS (Cloudflare)
-Hostinger VPS / EasyPanel
-    └── Docker container
-            ├── FastAPI + Uvicorn (:8000)
-            ├── SQLite (/app/agencia_empregos.db)
-            └── Currículos (/app/uploads/curriculos/)
+                       GitHub (branch main)
+           push ─────────────┬───────────────────────┐
+                             │ GitHub Actions        │ GitHub Actions
+                             ▼                       ▼
+  Navegador ──HTTPS──► Azure Static Web Apps   Azure App Service (Linux, Python 3.11)
+                       (React + Vite)          FastAPI · Gunicorn + Uvicorn
+                              │                       │
+                              └── REST + token JWT ──►├──► Azure Database for PostgreSQL
+                                                      │    (Flexible Server + pgvector)
+                                                      ├──► Azure Blob Storage (currículos)
+                                                      └──► Azure OpenAI (fase do chatbot)
 ```
+
+Dentro do backend: `routers/` → `auth.py` → `services/` (regras + `permissoes.py`) → `models.py` → PostgreSQL;
+currículos via `storage.py` → Blob Storage. Explicação para leigos em `docs/Agencia_Empregos_v2_Guia_Leigo.docx`.
+
+### v1 (legado, commit `7f2f53d`)
+
+Streamlit Cloud (`streamlit_app.py`) → API FastAPI num container Docker na Hostinger/EasyPanel, com SQLite e currículos
+no disco do container.
 
 ---
 
